@@ -147,15 +147,29 @@ const Chat = (() => {
         stream.getTracks().forEach((x) => x.stop());
         listening(false);
         $c("#chat input").placeholder = "…";
-        const fd = new FormData();
-        fd.append("file", new Blob(chunks, { type: mr.mimeType }), "speech.webm");
+        const blob = new Blob(chunks, { type: mr.mimeType });
         try {
-          const r = await fetch(`/api/stt?lang=${S.lang}`, { method: "POST", body: fd });
-          if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
-          const j = await r.json();
-          if (j.text) done(j.text);
+          let text = null;
+          if (!C.browserWhisper) {
+            // the laptop install runs Whisper on the server; the cloud deployment answers 501 and Whisper runs here instead
+            const fd = new FormData();
+            fd.append("file", blob, "speech.webm");
+            const r = await fetch(`/api/stt?lang=${S.lang}`, { method: "POST", body: fd }).catch(() => null);
+            if (r && r.ok) text = (await r.json()).text;
+            else if (r && ![404, 501, 503].includes(r.status)) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+            else C.browserWhisper = true;
+          }
+          if (text === null) {
+            text = await BrowserWhisper.transcribe(blob, S.lang, (pct) => {
+              const msg = (S.lang === "ar" ? "بنزّل نموذج السمع مرة واحدة… " : "Downloading the speech model (once)… ") + pct + "%";
+              document.querySelectorAll("#chat input, #planmode input").forEach((el) => { el.placeholder = msg; });
+            });
+          }
+          if (text) done(text);
         } catch (e) { add("bot", (S.lang === "ar" ? "مقدرتش أسمع: " : "Couldn't hear: ") + e.message); }
         labels();
+        const pm = document.querySelector("#planmode input");
+        if (pm) pm.placeholder = t("pm_ph");
       };
       C.media = mr; mr.start(); listening(true);
       setTimeout(() => mr.state === "recording" && mr.stop(), 12000);

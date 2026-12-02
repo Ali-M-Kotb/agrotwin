@@ -54,7 +54,9 @@ if (ROOT / ".env").exists():
         if _k and not _k.startswith("#") and _v and _k not in os.environ:
             os.environ[_k.strip()] = _v.strip().strip('"').strip("'")
 OFFLINE = os.environ.get("VERDEX_OFFLINE") == "1"
-TOKEN = os.environ.get("AGROTWIN_TOKEN", "verdex-demo")
+# The Scout must send this bearer token. Locally it defaults to "verdex-demo"; on the public cloud deployment there is no
+# default, so robot uploads stay switched off until AGROTWIN_TOKEN is set in the Vercel environment.
+TOKEN = os.environ.get("AGROTWIN_TOKEN") or (None if os.environ.get("VERCEL") else "verdex-demo")
 SITES = {s["id"]: s for s in json.loads((DATA / "sites.json").read_text())}
 
 app = FastAPI(title="AgroTwin")
@@ -884,6 +886,8 @@ def fieldcard_view(cid: str):
 # ---------------------------------------------------------------------------
 
 def _auth(authorization: str | None):
+    if not TOKEN:
+        raise HTTPException(503, "robot uploads are switched off here: set AGROTWIN_TOKEN on the server")
     if authorization != f"Bearer {TOKEN}":
         raise HTTPException(401, "bad or missing bearer token")
 
@@ -903,7 +907,8 @@ class Calib(BaseModel):
     soil_class: str | None = None
 
 @app.post("/api/scout/calibrate")
-def scout_calibrate(c: Calib):
+def scout_calibrate(c: Calib, authorization: str | None = Header(default=None)):
+    _auth(authorization)
     meta = SITES.get(c.site_id)
     sc = c.soil_class or (soilmod.classify(site(meta["lat"], meta["lon"])["soil"]) if meta else "loam")
     try:
@@ -966,7 +971,8 @@ def robot_state():
     return _clean(st)
 
 @app.post("/api/robot/telemetry")
-def telemetry(payload: dict):
+def telemetry(payload: dict, authorization: str | None = Header(default=None)):
+    _auth(authorization)
     try:
         return robot.ingest(payload, source=payload.get("source", "live"))
     except ValueError as exc:
@@ -1046,7 +1052,9 @@ def demo(site_id: str):
 
 @app.get("/api/health")
 def health():
-    return dict(ok=True, offline=OFFLINE, sites=len(SITES), model=disease._info.get("loaded"))
+    info = disease.load()
+    return dict(ok=True, offline=OFFLINE, sites=len(SITES), model=info.get("loaded"), model_runtime=info.get("runtime"),
+                scout_uploads=bool(TOKEN))
 
 FRONT = ROOT / "frontend"
 

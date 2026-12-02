@@ -18,6 +18,7 @@ soil, ...), see backend/robot.py.
 """
 import argparse
 import json
+import os
 import sys
 import time
 
@@ -27,7 +28,8 @@ API = "http://127.0.0.1:8000"
 
 def post(payload: dict):
     try:
-        r = requests.post(f"{API}/api/robot/telemetry", json=payload, timeout=5)
+        r = requests.post(f"{API}/api/robot/telemetry", json=payload, timeout=5,
+                          headers={"Authorization": f"Bearer {os.environ.get('AGROTWIN_TOKEN', 'verdex-demo')}"})
         print(("ok  " if r.ok else f"{r.status_code} ") + json.dumps(payload)[:120], flush=True)
     except requests.RequestException as exc:
         print(f"planner not reachable: {exc}", flush=True)

@@ -34,3 +34,8 @@ verified against ORNL values (error 0.002). Kept total download under 100 MB (3 
 ## DEC-009 · Equal weights for past years (15 Nov)
 Pre-season analog weighting (NASA POWER Aug–Sep heat and soil wetness) showed no skill (−0.5% CRPS) in leave-one-year-out tests,
 so all 32 years keep equal weight. SEAS5 stays context-only (no hindcasts for bias correction).
+
+## DEC-010 · Cloud models without new services (2 Dec)
+The leaf model runs on Vercel as an int8 ONNX export of the same checkpoint (22 MB, identical top-1 answers to PyTorch on 495 held-out
+images) instead of a separate GPU host. Whisper runs in the visitor's browser (transformers.js) instead of a server: Vercel functions
+cannot hold it, and a browser model keeps audio on the device. Robot uploads on the public site need AGROTWIN_TOKEN.

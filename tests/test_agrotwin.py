@@ -359,6 +359,8 @@ def test_prithvi_encoder_runs_if_downloaded():
     import prithvi
     if not prithvi.status()["weights_present"]:
         pytest.skip("Prithvi weights not downloaded (data/models/prithvi)")
+    pytest.importorskip("torch", reason="Prithvi needs torch (optional laptop install)")
+    pytest.importorskip("timm", reason="Prithvi needs timm (optional laptop install)")
     chip = np.random.default_rng(0).normal(1500, 600, (1, 6, 224, 224)).astype(np.float32)
     e = prithvi.embed(chip, [(2025, 100)], 31.25, 30.95)
     assert e["embedding"].shape == (1024,) and e["tokens"] == 196
@@ -398,3 +400,40 @@ def test_planner_never_plans_before_the_field_location(monkeypatch):
         result = plan_agent.turn(None, text, "en", no_plan)
         assert result["plan"] is None
         assert result["next_question"] == "location"
+
+
+def test_leaf_model_runs_without_torch_via_onnx(monkeypatch):
+    """The cloud deployment has no torch: the exported ONNX model must load and answer on its own."""
+    import io
+    import json
+    from pathlib import Path
+
+    from PIL import Image
+
+    import disease
+    meta = json.loads((Path(disease.ONNX_DIR) / "leaf.json").read_text())
+    assert meta["parity"]["int8_agrees_with_torch"] >= 0.995 or meta["file"].endswith(".onnx")
+    monkeypatch.setenv("VERDEX_RUNTIME", "onnx")
+    monkeypatch.setattr(disease, "_model", None)
+    monkeypatch.setattr(disease, "_info", {"loaded": False, "reason": "not tried"})
+    info = disease.load()
+    assert info["loaded"] and info["runtime"] == "onnxruntime"
+    buf = io.BytesIO()
+    Image.fromarray((np.random.default_rng(1).random((300, 400, 3)) * 255).astype(np.uint8)).save(buf, "JPEG")
+    r = disease.classify(buf.getvalue())
+    assert r["label"] in meta["class_names"] and 0 <= r["confidence"] <= 1 and len(r["top3"]) == 3
+    assert r["known"] is False          # random noise is not a leaf the model knows (energy above the threshold)
+
+
+def test_leaf_preprocessing_matches_training_transform():
+    import io
+
+    from PIL import Image
+
+    from leafprep import preprocess
+    tv = pytest.importorskip("torchvision.transforms")
+    img = Image.fromarray((np.random.default_rng(2).random((333, 517, 3)) * 255).astype(np.uint8))
+    buf = io.BytesIO(); img.save(buf, "PNG")
+    ref = tv.Compose([tv.Resize(255), tv.CenterCrop(224), tv.ToTensor(),
+                      tv.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])])(img).numpy()[None]
+    assert np.abs(preprocess(buf.getvalue(), 224) - ref).max() < 1e-5

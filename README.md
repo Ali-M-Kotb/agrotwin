@@ -91,7 +91,7 @@ history arrive in the background (about 45 s).
 | Soil texture | **real**: SoilGrids 2.0 (labelled regional default while it loads) |
 | SMAP, GPM IMERG | **wired, not yet fetched**: needs an Earthdata login (`scripts/fetch_earthdata.py`) |
 | Prices, yields, costs | 19 quoted rows with URLs, 21 assumption rows: `data/prices.csv` |
-| Leaf disease model | **real**: team's DeiT-III model, 95.5% on 1,878 held-out images |
+| Leaf disease model | **real**: team's DeiT-III model, 95.5% on 1,878 held-out images (with flip averaging); runs in the cloud as ONNX with the same answers as PyTorch |
 | Scout soil readings | **SIMULATED** until the robot posts: a hidden past season replayed as readings (the badge says so) |
 
 ## The 3-minute demo
@@ -139,4 +139,4 @@ The repo deploys as one Vercel Python function (`index.py` → `backend/app.py`;
 2. Under **Settings → Environment Variables**, add `LLM_API_KEY` (an NVIDIA `nvapi-…`, Anthropic `sk-ant-…` or OpenAI-compatible key). Optional: `LLM_MODEL`, `LLM_BASE_URL`.
 3. Deploy. Every push to `main` redeploys.
 
-On Vercel the code folder is read-only, so new downloads, saved farms and chat sessions are kept in `/tmp` for the life of a server instance (`backend/paths.py`). Without a key, chat falls back to the offline rule engine. Speech recognition and the leaf-disease model need the laptop install.
+On Vercel the code folder is read-only, so new downloads, saved farms and chat sessions are kept in `/tmp` for the life of a server instance (`backend/paths.py`). Without a key, chat falls back to the offline rule engine. The leaf-disease model runs there as ONNX (`backend/models/leaf/`), and speech recognition runs Whisper in the visitor's browser (`frontend/whisper.js`) when the browser has no recogniser of its own. Robot uploads are refused unless `AGROTWIN_TOKEN` is set in the Vercel environment.

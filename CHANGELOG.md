@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.0 — 2 Dec 2026: the leaf model and speech recognition work on the cloud deployment
+- **Leaf-disease model on Vercel**: the team's Verdex checkpoint (v2_deit3.pt, DeiT-III small) is exported to ONNX
+  (`scripts/export_leaf_onnx.py` → `backend/models/leaf/`, int8, 22 MB) and run with onnxruntime when torch is not
+  installed. Same weights and the same preprocessing as training (`backend/leafprep.py`); on the 495 held-out images
+  still on disk the cloud model gives the same top-1 answer as PyTorch on every image (`leaf.json` → parity).
+  `/api/health` now reports the model and its runtime.
+- **Speech recognition without the laptop**: when the server has no local Whisper (the cloud deployment answers 501),
+  the same model (Whisper small, int8) runs in the visitor's browser with transformers.js (`frontend/whisper.js`):
+  downloaded once (~250 MB), cached, and the audio never leaves the device. The browser's own recogniser is still tried first.
+- **Robot uploads are protected on the public site**: without `AGROTWIN_TOKEN` in the server environment, Scout runs,
+  probe calibrations and telemetry are refused on Vercel (the old public default token is gone); the robot bridge sends the token.
+- `requirements-dev.txt` holds pytest (kept out of the deployed bundle); `onnxruntime` added to `requirements.txt`.
+- Tests: ONNX leaf model runs without torch; preprocessing matches the training transform; the Prithvi test skips
+  when torch is not installed.
+
 ## 0.6.4 — 16 Nov 2026: a real interview before any plan, and plans the farmer can change
 - Plan Mode asks every question (location, crops, area, salinity, canal water, priority) and re-asks one it did not understand.
 - "I don't know" answers use a stated default that is said back to the farmer.

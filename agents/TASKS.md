@@ -1,6 +1,6 @@
 # Task board
 
-> Last updated: 2026-11-15 · Version 0.6.0 · Owner: lead (Ali Kotb)
+> Last updated: 2026-12-02 · Version 0.7.0 · Owner: lead (Ali Kotb)
 
 | ID | Owner | Pri | Task | Status |
 |---|---|---|---|---|
@@ -18,7 +18,8 @@
 | T-18 | Builder | P1 | Prithvi-EO crop-type detector: weights downloaded + encoder verified; HLS imagery (team to approve) and labels pending | `IN_PROGRESS` |
 | T-09 | Ali, Mostafa | P0 | Real Verdex run posted to `/api/scout/run` (mode LIVE or REPLAY) + 3 oven-dried samples | `TODO` |
 | T-10 | Native speaker | P0 | Review Egyptian Arabic in UI, content and assistant | `TODO` |
-| T-11 | Lead | P0 | 7-slide deck + 30-second video (say SIMULATED out loud) | `TODO` |
-| T-12 | Lead | P1 | Test the Claude engine of the assistant with a real API key | `TODO` |
+| T-11 | Lead | P0 | 7-slide deck + 30-second video (say SIMULATED out loud) | `DONE` |
+| T-12 | Lead | P1 | Test a language-model engine with a real API key (live: NVIDIA Nemotron) | `DONE` |
 | T-13 | Lead | P1 | Phone-width pass on the new sections and chat panel | `TODO` |
 | T-14 | Builder | P2 | Earthdata login → SMAP / IMERG series in the validation wall | `TODO` |
+| T-19 | Lead | P1 | Leaf model and speech recognition on the cloud deployment (ONNX, in-browser Whisper) | `DONE` |

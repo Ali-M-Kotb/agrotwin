@@ -1,6 +1,6 @@
 # Status snapshot
 
-> Updated: 2026-11-16 · Version **0.6.4** · Tests: `make test` → 42 passed
+> Updated: 2026-12-02 · Version **0.7.0** · Tests: `make test` → 42 passed, 2 skipped without torch
 
 ## One line
 
@@ -18,11 +18,12 @@ Scout posts a real run. Deck and video are not started.
 | Plan Mode (`/api/plan`, `/api/plan/chat`) | done: rules engine offline; Claude engine needs a key |
 | Uncertainty: price, canal shortfall, FAO-29 salinity | done |
 | Field Pulse v2 (1,200 GIBS pixels, independent test) | done |
-| Voice assistant (`/api/chat`, `/api/stt`, `/api/speak`) | done: rules engine offline; Claude engine needs `ANTHROPIC_API_KEY` (not tested live) |
+| Voice assistant (`/api/chat`, `/api/stt`, `/api/speak`) | done: rules engine offline; live site uses NVIDIA Nemotron |
 | Time machine, canal mode, stress test | done |
 | Lenses (farmer, investor, scientist) differ | done |
 | `/methods` page with live numbers | done |
 | Map (GIBS layers, drawing, inspector, farms) | done |
+| Leaf model on the cloud (ONNX) and Whisper in the browser | done (v0.7.0) |
 
 ## Blocked / waiting on humans
 
@@ -30,4 +31,4 @@ Scout posts a real run. Deck and video are not started.
 - Real robot run + probe calibration (Ali, Mostafa).
 - Native Egyptian Arabic review of `frontend/i18n/ar.json`, `content/*.json` and `backend/chat.py` replies.
 - Earthdata login for SMAP / IMERG time series.
-- Deck (7 slides) and 30-second video.
+- Optional: `AGROTWIN_TOKEN` in the Vercel environment to accept real robot uploads on the live site.

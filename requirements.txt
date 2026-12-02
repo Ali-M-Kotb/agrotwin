@@ -5,7 +5,6 @@ numpy>=1.26
 requests>=2.31
 python-multipart>=0.0.9
 paho-mqtt>=2.0
-pytest>=8.0
 # Optional — run the team's leaf-disease model inside the planner:
 #   pip install torch torchvision timm pillow
 # Optional — SMAP / IMERG with an Earthdata login:
@@ -13,6 +12,7 @@ pytest>=8.0
 jsonschema>=4.20
 qrcode[pil]>=7.4
 anthropic>=2.0   # optional: Council written by Claude; templates without a key
+onnxruntime>=1.20   # leaf-disease model on the cloud (backend/models/leaf, exported from the Verdex checkpoint)
 scikit-learn==1.9.1   # Field Pulse model (backend/pulse.py, qa/pulse_train.py)
 edge-tts>=7.0       # Egyptian Arabic voice (ar-EG-Salma / ar-EG-Shakir); browser voice without it
 # Optional — speech recognition on the laptop for the voice assistant (no audio leaves the machine):

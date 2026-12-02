@@ -1,6 +1,6 @@
 # CONTINUE.md — pick up AgroTwin where we left off
 
-_Last updated 16 Nov 2026, version 0.6.4. For the rules, read `AGENTS.md`; for the live board, `agents/TASKS.md`._
+_Last updated 2 Dec 2026, version 0.7.0. For the rules, read `AGENTS.md`; for the live board, `agents/TASKS.md`._
 
 ## What AgroTwin is, in one paragraph
 
@@ -69,5 +69,8 @@ The Python env is `~/.venvs/verdex` (3.11). New in 0.5: `scikit-learn`, `edge-tt
 - Pushing to GitHub over this network: push in chunks with retries (see `AGENTS.md` §5).
 - The service worker caches the app shell; bump `SHELL` in `frontend/sw.js` when you add a static file.
 - `run.sh offline` never touches the network: `/api/speak` only serves cached MP3s, and new replies use the browser voice.
-- Browser speech recognition needs Chrome and an internet connection; otherwise the assistant records audio and uses local Whisper.
+- Browser speech recognition needs Chrome and an internet connection; otherwise the assistant records audio and uses local Whisper
+  on the laptop, or Whisper in the browser (`frontend/whisper.js`, ~250 MB once) on the cloud deployment.
+- The leaf model in `backend/models/leaf/` is generated: re-run `scripts/export_leaf_onnx.py` with the robot venv after retraining.
+- `make test` needs `requirements-dev.txt` (pytest is not in the deployed requirements).
 - POWER publishes with a few days' lag; MODIS NDVI composites appear about 3 weeks after their start date.

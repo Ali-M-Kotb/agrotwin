@@ -1,0 +1,34 @@
+{
+ "file": "v2_deit3.int8.onnx",
+ "source_checkpoint": "v2_deit3.pt",
+ "backbone": "deit3_small_patch16_224.fb_in22k_ft_in1k",
+ "size": 224,
+ "class_names": [
+  "Apple___Apple_scab",
+  "Apple___Black_rot",
+  "Apple___healthy",
+  "Potato___Early_blight",
+  "Potato___Late_blight",
+  "Potato___healthy",
+  "Strawberry___Leaf_scorch",
+  "Strawberry___healthy"
+ ],
+ "energy_threshold": -2.9,
+ "preprocessing": "Resize(int(size*1.14)) -> CenterCrop(size) -> /255 -> ImageNet mean/std (training eval transform)",
+ "parity": {
+  "images": 495,
+  "fp32_agrees_with_torch": 1.0,
+  "int8_agrees_with_torch": 1.0,
+  "accuracy_torch": 0.8868686868686869,
+  "accuracy_fp32": 0.8868686868686869,
+  "accuracy_int8": 0.8868686868686869,
+  "max_preprocessing_diff": 0.0,
+  "max_logit_diff_fp32": 5.4836273193359375e-06,
+  "max_logit_diff_int8": 0.20815587043762207,
+  "note": "single-view accuracy on the test/val images still on disk (the PlantVillage/PlantDoc/Kaggle images are not)"
+ },
+ "sizes_mb": {
+  "v2_deit3.onnx": 86.8,
+  "v2_deit3.int8.onnx": 22.4
+ }
+}
