@@ -16,6 +16,7 @@ so a dead venue Wi-Fi does not kill the pitch.
 """
 from __future__ import annotations
 
+import gzip
 import json
 import math
 import time
@@ -43,8 +44,19 @@ POWER_START = "19810101"
 def _key(lat: float, lon: float) -> str:
     return f"{lat:.3f}_{lon:.3f}"
 
+def _gz(path: Path) -> Path:
+    return path.with_name(path.name + ".gz")
+
 def _read(path: Path):
-    return json.loads(path.read_text()) if path.exists() else None
+    """JSON from the cache; the large NASA POWER files are stored gzipped (<name>.json.gz) to keep the deploy small."""
+    if path.exists():
+        return json.loads(path.read_text())
+    if _gz(path).exists():
+        return json.loads(gzip.decompress(_gz(path).read_bytes()))
+    return None
+
+def cached(path: Path) -> bool:
+    return path.exists() or _gz(path).exists()
 
 def _write(path: Path, obj) -> None:
     tmp = path.with_suffix(".tmp")
@@ -89,7 +101,10 @@ def power_daily(lat: float, lon: float, offline: bool = False) -> tuple[pd.DataF
             },
             timeout=60,
         )
-        _write(path, raw)
+        gz = _gz(path)
+        tmp = gz.with_suffix(".tmp")
+        tmp.write_bytes(gzip.compress(json.dumps(raw).encode(), 6))
+        tmp.replace(gz)
 
     par = raw["properties"]["parameter"]
     df = pd.DataFrame(par)

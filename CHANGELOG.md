@@ -11,6 +11,8 @@
   downloaded once (~250 MB), cached, and the audio never leaves the device. The browser's own recogniser is still tried first.
 - **Robot uploads are protected on the public site**: without `AGROTWIN_TOKEN` in the server environment, Scout runs,
   probe calibrations and telemetry are refused on Vercel (the old public default token is gone); the robot bridge sends the token.
+- Cached NASA POWER weather is stored gzipped (`power_*.json.gz`, 128 MB → 26 MB) so the cloud bundle has room for the
+  leaf model; `data_sources._read` reads both forms and new downloads are written gzipped.
 - `requirements-dev.txt` holds pytest (kept out of the deployed bundle); `onnxruntime` added to `requirements.txt`.
 - Tests: ONNX leaf model runs without torch; preprocessing matches the training transform; the Prithvi test skips
   when torch is not installed.

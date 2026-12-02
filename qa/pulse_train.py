@@ -29,7 +29,7 @@ def pixels():
             lat, lon = map(float, f.stem.split("_")[-2:])
             if any(abs(lat - a) < 0.02 and abs(lon - b) < 0.02 for a, b, _ in found):
                 continue
-            if not (folder / f"power_{f.stem.split('_', 2)[2]}.json").exists():
+            if not ds.cached(folder / f"power_{f.stem.split('_', 2)[2]}.json"):
                 continue
             old = ds.CACHE
             ds.CACHE = folder
