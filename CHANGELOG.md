@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.2 — 2 Dec 2026: the farmland check, measured
+- `qa/land_check.py` → `qa/LANDCHECK.md`: 240 points labelled by people on OpenStreetMap across six regions of Egypt.
+  False farmland (town, water or desert called farmland) 2.5 %; OSM farmland rejected 7.5 % (two of the three never
+  turn green, so the label is likely out of date); accuracy where a verdict is given 92.6 %; 10 % sent to the farmer to confirm.
+- New rule: land that stays green every season without crop swings is "uncertain, probably an orchard", not desert
+  (assumption:land_evergreen). Young orchards in the new lands remain the weak spot and are listed in the report.
+- Satellite answers are cached separately from the verdict, so `--rescore` re-tests a rule change without downloads.
+
 ## 0.8.1 — 2 Dec 2026: phone layout and the rules on screen
 - Phones: the header shrinks to one or two rows; Plan my field, Neighbours & seeds and Field Card sit in a bottom bar.
 - The result lists what is not suggested here and why (rice law, groundnut on clay), with sources; if the current

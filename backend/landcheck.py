@@ -56,6 +56,7 @@ ASSUMPTIONS = {
     "land_green_amp": (0.15, "NDVI rise from the season's low to its peak for a crop season"),
     "land_green_years": (2, "crop seasons in the last 3 agricultural years that make the point farmland on greenness alone"),
     "land_never_green": (0.20, "NDVI that bare land never reaches; below it in every image = never cropped"),
+    "land_evergreen": (0.25, "NDVI every season stays at or above this without crop-like swings = trees (an irrigated orchard), not desert"),
 }
 A = {k: v[0] for k, v in ASSUMPTIONS.items()}
 
@@ -235,6 +236,7 @@ def _decide(wc, lc, nd) -> tuple[str, float, list[dict]]:
         elif nd["max"] is not None and nd["max"] < A["land_never_green"]:
             score -= 1.0
     never_green = bool(nd and nd["max"] is not None and nd["max"] < A["land_never_green"])
+    evergreen = bool(nd and n_years and all(s["peak"] >= A["land_evergreen"] for s in nd["seasons"]) and crop_years < A["land_green_years"])
     bare = bool(wc and wc["centre"] == 60)
     if never_green and (bare or (lc and lc["recent"] == 16)):
         return "not_farmland", 0.85, why + [dict(kind="rule", rule="never_green_bare", source="assumption:land_never_green")]
@@ -250,6 +252,8 @@ def _decide(wc, lc, nd) -> tuple[str, float, list[dict]]:
         return "uncertain", 0.5, why + [dict(kind="rule", rule="weak_evidence", source="assumption:land_*")]
     if wc and wc["centre"] == 10:
         return "uncertain", 0.5, why + [dict(kind="rule", rule="trees_maybe_orchard", source="quoted:ESA WorldCover class 10")]
+    if evergreen:          # desert does not stay green all year without water: young or sparse trees the maps call bare
+        return "uncertain", 0.5, why + [dict(kind="rule", rule="evergreen_maybe_orchard", source="assumption:land_evergreen")]
     return ("not_farmland" if score <= 0 and (bare or never_green) else "uncertain"), 0.6, why
 
 
@@ -266,6 +270,8 @@ RULE_TEXT = {
     "never_green_bare": ("bare land that has not turned green once in three years of NASA MODIS images",
                          "أرض جرداء ما اخضرّتش ولا مرة في صور ناسا لآخر ٣ سنين"),
     "weak_evidence": ("the maps and the greenness record do not agree", "الخرايط وصور الخضرة مش متفقين"),
+    "evergreen_maybe_orchard": ("green all year without crop seasons: probably an orchard, which AgroTwin's field-crop plans do not cover",
+                                "خضرا طول السنة من غير مواسم زرع: غالبًا جنينة فاكهة، وخطط أجروتوين للمحاصيل الحقلية"),
     "trees_maybe_orchard": ("tree cover: could be an orchard, which AgroTwin's field-crop plans do not cover",
                             "أشجار: ممكن تكون جنينة فاكهة، وخطط أجروتوين للمحاصيل الحقلية"),
 }

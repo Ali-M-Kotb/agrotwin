@@ -128,11 +128,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--per-class", type=int, default=40)
     ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--rescore", action="store_true", help="re-score the points in qa/LANDCHECK.json from cached answers")
     a = ap.parse_args()
     lc.CACHE = ROOT / "data" / "training" / "raw" / "landqa"      # git-ignored; keeps QA points out of the app cache
     lc.CACHE.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    pts = sample(a.per_class)
+    if a.rescore:
+        prev = json.loads((ROOT / "qa" / "LANDCHECK.json").read_text())["points"]
+        pts = [{k: p[k] for k in ("label", "expect", "region", "osm_way", "lat", "lon", "edge_m")} for p in prev]
+    else:
+        pts = sample(a.per_class)
 
     def run(p):
         try:

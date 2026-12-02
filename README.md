@@ -54,6 +54,7 @@ lenses in Arabic or English, and a Field Card prints or goes out on WhatsApp.
 - `python qa/et_validation.py` → qa/ET_VALIDATION.md: water engine vs NASA MODIS MOD16 ET (independent).
 - `python qa/analog_skill.py` → qa/ANALOG.md: is the coming season predictable from the pre-season state? (No; equal weights kept.)
 - `python qa/pulse_train.py` → qa/PULSE.md: Field Pulse tested on held-out seasons and held-out fields against three baselines.
+- `python qa/land_check.py` → qa/LANDCHECK.md: the farmland check vs 240 OpenStreetMap land-use points (false farmland 2.5 %, accuracy 92.6 %).
 - `python scripts/sample_cases.py` → docs/SAMPLE_CASES.md: nine worked farmer scenarios for rehearsal.
 
 ## Run
