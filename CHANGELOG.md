@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.1 — 2 Dec 2026: phone layout and the rules on screen
+- Phones: the header shrinks to one or two rows; Plan my field, Neighbours & seeds and Field Card sit in a bottom bar.
+- The result lists what is not suggested here and why (rice law, groundnut on clay), with sources; if the current
+  rotation breaks a rule, the farmer is warned.
+
 ## 0.8.0 — 2 Dec 2026: a farmland check farmers can rely on, more crops, neighbours and a seed exchange
 - **Is it farmland?** (`backend/landcheck.py`, `/api/land`): every pin is checked against three independent satellite
   records before any crop advice: ESA WorldCover 2021 (10 m, read straight from ESA's public cloud GeoTIFFs), NASA MODIS

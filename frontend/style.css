@@ -507,10 +507,38 @@ button, .chip, input, select { transition: border-color .12s ease, background-co
 .sd-match-h { font-weight: 700; font-size: 13px; color: var(--field); margin-bottom: 4px; }
 .sd-match { background: var(--field-2); padding: 6px 10px; margin-bottom: 4px; font-size: 13.5px; }
 @media (max-width: 900px) {
-  .together { inset: 0; top: auto; height: 100%; z-index: 1300; }
+  .together { inset: 0; z-index: 1260; }
   .tg-h { padding: 8px 10px; flex-wrap: wrap; }
   .tg-body { padding: 14px 12px 80px; }
   .tg-two { grid-template-columns: 1fr; }
   .tg-figs { grid-template-columns: 1fr 1fr; }
   .tg-table { font-size: 12.5px; }
 }
+
+/* ---- phones: compact header, main actions in a bottom bar under the thumb ---- */
+@media (max-width: 700px) {
+  .bar { gap: 6px; padding: 6px 8px; }
+  .bar .howlink { display: none; }
+  .bar .brand span { font-size: 17px; }
+  .bar .modes button { padding: 4px 8px; font-size: 13px; }
+  .bar .bar-right { margin-inline-start: auto; gap: 6px; }
+  .searchbox input { padding: 7px 10px; }
+  #btn-plan, #btn-together, #btn-card {
+    position: fixed; bottom: 0; z-index: 1250; height: 58px; width: 33.34vw; margin: 0; border-radius: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    font-size: 13px; font-weight: 600; line-height: 1.15; text-align: center; border: 0; border-top: 1px solid #0d150f;
+    padding: 4px 6px; padding-bottom: max(4px, env(safe-area-inset-bottom));
+  }
+  #btn-plan { inset-inline-start: 0; background: var(--field); color: #fff; }
+  #btn-plan svg { width: 18px; height: 18px; }
+  #btn-together { inset-inline-start: 33.33vw; background: var(--bar); color: #e9ede6; border-inline: 1px solid #0d150f; white-space: normal; }
+  #btn-card { inset-inline-start: 66.66vw; background: var(--wheat); color: #1b1408; }
+  .app { padding-bottom: 58px; }
+  .chat-fab { bottom: 70px !important; }
+  .together, .planmode { bottom: 58px !important; }
+  .stage { height: 38vh; }
+}
+
+.rulesline { margin: 8px 0 4px; font-size: 13px; color: var(--ink-2); }
+.rulesline summary { cursor: pointer; color: var(--ink-3); }
+.rulesline ul { margin: 6px 0 0; padding-inline-start: 18px; }

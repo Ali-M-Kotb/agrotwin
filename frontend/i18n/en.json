@@ -303,5 +303,7 @@
  "land_overridden": "You said this is your field; the satellites did not see farmland here.",
  "land_move": "Move the pin onto your field, or tap a field on the map.",
  "land_blocked_title": "No crop advice for this spot",
- "tg_button": "Neighbours & seeds"
+ "tg_button": "Neighbours & seeds",
+ "rules_title": "Not suggested here",
+ "rules_current": "What you grow now includes {crops}, which the rules here do not allow or advise. Check with your agricultural directorate."
 }

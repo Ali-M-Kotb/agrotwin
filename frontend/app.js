@@ -630,6 +630,15 @@ render.wire = () => {
   }));
 };
 
+function rulesLine(R) {
+  const r = R.rules; if (!r) return "";
+  const L = S.lang === "ar" ? "ar" : "en";
+  const ns = Object.entries(r.not_suggested || {}), cc = Object.keys(r.current_conflicts || {});
+  if (!ns.length) return "";
+  const items = ns.map(([c, why]) => `<li><b>${esc(cname(c))}</b>: ${esc(why[L])} <span class="chip-num" data-src="${esc(why.source)}">${t("source")}</span></li>`).join("");
+  const warn = cc.length ? `<div class="warnline"><svg><use href="#i-warn"/></svg><span>${esc(t("rules_current", { crops: cc.map(cname).join(L === "ar" ? "، " : ", ") }))}</span></div>` : "";
+  return `${warn}<details class="rulesline"><summary>${t("rules_title")} (${digits(ns.length)})</summary><ul>${items}</ul></details>`;
+}
 function renderHero() {
   const R = S.result, top = topRot(), ex = R.rotations[0], L = S.lang;
   const keep = top.rotation_id === "existing";
@@ -651,6 +660,7 @@ function renderHero() {
     ${fieldTotals(top)}
     ${warn ? `<div class="warnline"><svg><use href="#i-warn"/></svg><span><b>${t("hero_warn")}.</b> ${esc(warn)}</span></div>` : ""}
     ${clim}
+    ${rulesLine(R)}
     <button id="btn-speak" class="txt speak"><svg><use href="#i-speak"/></svg>${t("hero_read")}</button>${L === "ar" ? `<span class="voice"><button data-v="f" class="${S.voice !== "m" ? "on" : ""}">${t("voice_f")}</button><button data-v="m" class="${S.voice === "m" ? "on" : ""}">${t("voice_m")}</button></span>` : ""}`;
   S.speakEn = `${keep ? t("hero_keep") : t("hero_title")}: ${top.label.en.replace("(×3)", "")}. ${t("hero_money")}: ${Math.round(top.profit.p10).toLocaleString("en")} to ${Math.round(top.profit.p90).toLocaleString("en")} pounds per feddan a year. ${why} ${warn}`;
   $("#btn-speak").onclick = speakAdvice;
