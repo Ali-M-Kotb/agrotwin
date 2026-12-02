@@ -12,6 +12,7 @@ data/scout/
 .env
 .netrc
 data/farms/
+data/shared/
 data/cache/fusion_sigma_*
 data/cache/openmeteo_*
 data/audio/

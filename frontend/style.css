@@ -433,3 +433,84 @@ button, .chip, input, select { transition: border-color .12s ease, background-co
 @media (prefers-reduced-motion: reduce) {
  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* farmland check (backend/landcheck.py) */
+#land:empty { display: none; }
+.land { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--rule); border-inline-start: 4px solid #8a8a8a; background: #fff; font-size: 13.5px; line-height: 1.45; }
+.land .land-h { display: flex; align-items: baseline; gap: 6px; margin-bottom: 2px; }
+.land .land-h small { color: #666; }
+.land ul { margin: 6px 0 0; padding-inline-start: 18px; color: #333; }
+.land li { margin: 2px 0; }
+.land.farmland { border-inline-start-color: #2f7d32; }
+.land.farmland .land-h b { color: #2f7d32; }
+.land.uncertain, .land.not_checked { border-inline-start-color: #c98a00; background: #fffaf0; }
+.land.uncertain .land-h b, .land.not_checked .land-h b { color: #8a5d00; }
+.land.not_farmland { border-inline-start-color: #b3261e; background: #fff5f4; }
+.land.not_farmland .land-h b { color: #b3261e; }
+.land.checking { display: flex; align-items: center; gap: 8px; color: #555; }
+.land .dot { width: 8px; height: 8px; border-radius: 50%; background: #2f7d32; animation: landpulse 1s ease-in-out infinite; }
+@keyframes landpulse { 50% { opacity: .2; } }
+.land button { margin-top: 6px; }
+
+/* ---- Together: neighbour groups and the seed exchange (frontend/together.js) ---- */
+.together-btn { white-space: nowrap; }
+.together { position: fixed; inset: 56px 0 0 0; z-index: 1150; background: var(--paper); display: flex; flex-direction: column; }
+.tg-h { display: flex; align-items: center; gap: 14px; padding: 10px 22px; border-bottom: 1px solid var(--rule); background: var(--sheet); }
+.tg-tabs { display: flex; gap: 4px; }
+.tg-tabs button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 12px; font-size: 15px; font-weight: 600; color: var(--ink-3); border-radius: 0; }
+.tg-tabs button.on { color: var(--field); border-bottom-color: var(--field); }
+.tg-store { flex: 1; color: var(--clay); }
+.tg-body { overflow-y: auto; padding: 22px 28px 60px; flex: 1; min-height: 0; }
+.tg-intro h2 { font-size: 26px; margin: 4px 0 8px; }
+.tg-intro p { max-width: 760px; font-size: 15.5px; line-height: 1.65; color: var(--ink-2); margin: 0 0 18px; }
+.tg-two { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(300px, 1.2fr); gap: 18px; align-items: start; margin-bottom: 18px; }
+.tg-card { background: var(--sheet); border: 1px solid var(--rule); padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.tg-card h3 { margin: 0 0 2px; font-size: 16px; }
+.tg-card label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
+.tg-card label.inline { flex-direction: row; align-items: center; gap: 6px; }
+.tg-card input, .tg-card select { border: 1px solid var(--rule); background: #fff; padding: 9px 10px; font-size: 15px; border-radius: 3px; }
+.tg-card select[multiple] { padding: 4px; }
+.tg-card .solid { padding: 10px 14px; font-size: 15px; font-weight: 600; align-self: flex-start; }
+.tg-card .solid:disabled { opacity: .45; cursor: not-allowed; }
+.tg-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+.tg-row > label { flex: 1 1 140px; }
+.tg-check { flex-direction: row !important; align-items: center; gap: 8px !important; }
+.tg-err { background: #fff5f4; border-inline-start: 4px solid var(--red); padding: 8px 10px; font-size: 13.5px; }
+.tg-warn { color: var(--clay); }
+.tg-grouphead { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.tg-grouphead h2 { font-size: 26px; }
+.tg-code { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--sheet); border: 1px solid var(--rule); padding: 8px 12px; }
+.tg-code b { font-family: var(--mono); font-size: 26px; letter-spacing: .12em; color: var(--field); }
+.tg-members { list-style: none; margin: 0; padding: 0; }
+.tg-members li { padding: 8px 0; border-bottom: 1px solid var(--rule-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tg-members li button { margin-inline-start: auto; }
+.tg-planbar { justify-content: space-between; }
+.tg-plan { margin-top: 0; }
+.tg-figs { grid-template-columns: 2fr 1fr 1fr; }
+.tg-mkt { font-size: 15px; margin: 6px 0 10px; }
+.tg-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.tg-table th, .tg-table td { text-align: start; padding: 8px; border-bottom: 1px solid var(--rule-2); vertical-align: top; }
+.tg-table th { font-weight: 600; color: var(--ink-3); font-size: 12.5px; }
+.tg-chart { margin-top: 10px; }
+.tg-kind { display: flex; gap: 0; border: 1px solid var(--rule); align-self: flex-start; }
+.tg-kind button { background: #fff; border: 0; padding: 8px 14px; font-weight: 600; border-radius: 0; }
+.tg-kind button.on { background: var(--field); color: #fff; }
+.sd-badge { display: inline-block; padding: 2px 8px; font-size: 12px; font-weight: 700; border-radius: 10px; margin-inline-end: 6px; }
+.sd-badge.ok { background: #e7f2e8; color: #2f6b38; } .sd-badge.warn { background: #fff3d6; color: #7a5600; }
+.sd-badge.bad { background: #fde6e3; color: #9b2a1d; } .sd-badge.want { background: #e5eef7; color: #2d5f8b; }
+.sd-viab { min-height: 20px; }
+.sd-list { list-style: none; margin: 0; padding: 0; }
+.sd-item { padding: 10px 0; border-bottom: 1px solid var(--rule-2); }
+.sd-top { display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; }
+.sd-top .meta { margin-inline-start: 6px; }
+.sd-act { display: flex; gap: 8px; margin-top: 6px; }
+.sd-match-h { font-weight: 700; font-size: 13px; color: var(--field); margin-bottom: 4px; }
+.sd-match { background: var(--field-2); padding: 6px 10px; margin-bottom: 4px; font-size: 13.5px; }
+@media (max-width: 900px) {
+  .together { inset: 0; top: auto; height: 100%; z-index: 1300; }
+  .tg-h { padding: 8px 10px; flex-wrap: wrap; }
+  .tg-body { padding: 14px 12px 80px; }
+  .tg-two { grid-template-columns: 1fr; }
+  .tg-figs { grid-template-columns: 1fr 1fr; }
+  .tg-table { font-size: 12.5px; }
+}

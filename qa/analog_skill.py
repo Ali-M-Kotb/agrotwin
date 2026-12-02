@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "backend"))
 import data_sources as ds  # noqa: E402
 
-SITES = {"delta_01": (31.25, 30.95), "coast_01": (31.28, 27.35), "intl_01": (33.9, -5.45)}
+SITES = {"delta_01": (31.25, 30.95), "coast_01": (31.273, 27.35), "intl_01": (33.9, -5.45)}
 
 def crps(x, w, y):
     x, w = np.asarray(x, float), np.asarray(w, float) / np.sum(w)

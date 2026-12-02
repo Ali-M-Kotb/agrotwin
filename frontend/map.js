@@ -267,7 +267,8 @@
     M.map.on("click", (e) => {
       if (M.drawing) return addPoint(e.latlng);
       if (document.body.dataset.mode === "advanced") return inspect(e.latlng);
-      if (M.onPick) M.onPick({ lat: +e.latlng.lat.toFixed(3), lon: +e.latlng.lng.toFixed(3) });
+      if (M.onPick) M.onPick({ lat: +e.latlng.lat.toFixed(3), lon: +e.latlng.lng.toFixed(3),
+                               plat: +e.latlng.lat.toFixed(5), plon: +e.latlng.lng.toFixed(5) });   // exact tap for the farmland check
     });
     M.map.on("dblclick", (e) => { if (M.drawing) { L.DomEvent.stop(e); finishDraw(); } });
     // controls

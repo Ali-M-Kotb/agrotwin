@@ -124,22 +124,48 @@ def _shift_summer(prof: np.ndarray, rot: tuple, shift: int) -> np.ndarray:
     out[dst:dst + n] += seg[:n]
     return out
 
-def canal(farms: list[dict], site_runs: dict, tolerance: float = 10.0, options: int = 3) -> dict:
-    """farms: [{id, name, area_feddan, wx, soil_class, irrigated}]. Current vs each-alone vs coordinated."""
+MARKET_CAP = 0.40   # assumption:market_cap — most of one perishable crop a group should plant in one season (price glut)
+PERISHABLE = {"tomato", "potato", "onion", "carrot", "pepper"}
+
+
+def concentration(seqs: list, areas: list) -> dict:
+    """Share of the group's area under each crop in year 1, per season (winter = slot 0, summer = slot 1)."""
+    tot = sum(areas) or 1.0
+    out = {}
+    for season, j in (("winter", 0), ("summer", 1)):
+        sh = {}
+        for seq, a in zip(seqs, areas):
+            sh[seq[j]] = sh.get(seq[j], 0.0) + a / tot
+        out[season] = {c: round(v, 3) for c, v in sorted(sh.items(), key=lambda kv: -kv[1]) if c != "fallow"}
+    return out
+
+
+def _glut(seqs, areas, cap):
+    c = concentration(seqs, areas)
+    return sum(max(0.0, v - cap) for season in c.values() for crop, v in season.items() if crop in PERISHABLE)
+
+
+def canal(farms: list[dict], site_runs: dict, tolerance: float = 10.0, options: int = 3, market_cap: float = MARKET_CAP) -> dict:
+    """farms: [{id, name, area_feddan, wx, soil_class, irrigated}]. Current vs each-alone vs coordinated.
+    Coordination lowers the canal's peak week AND keeps any perishable crop under `market_cap` of the group's area."""
     per_farm = []
     for f in farms:
         res = site_runs[f["id"]]
         pool = sorted(res["_all"], key=lambda m: -m["total"])
         best = pool[0]["total"]
         ex = res["_all"][0]
-        cands, seen = [], set()
+        cands, seen, mains = [], set(), set()
         for m in pool:
             key = tuple(m["seq"])
             if key in seen or m["total"] < best - tolerance:
                 continue
             seen.add(key)
+            # keep options that differ in their first-year crops, so the group has real alternatives to spread the market
+            if len(cands) >= 1 and tuple(key[:2]) in mains and len(cands) < options - 1:
+                continue
+            mains.add(tuple(key[:2]))
             cands.append(m)
-            if len(cands) >= options:
+            if len(cands) >= options + 1:
                 break
         base = {}
         for m in [ex] + cands:
@@ -152,14 +178,20 @@ def canal(farms: list[dict], site_runs: dict, tolerance: float = 10.0, options: 
 
     now = sum(p["base"][tuple(p["existing"]["seq"])] for p in per_farm)
     alone = sum(p["base"][tuple(p["cands"][0]["seq"])] for p in per_farm)
-    # greedy coordinate descent on the canal's peak 7-day demand
+    # greedy coordinate descent on the canal's peak 7-day demand, plus a penalty for crowding one perishable crop
+    areas = [p["farm"]["area_feddan"] for p in per_farm]
+    pk_ref = max(weekly_peak(alone)[0], 1.0)
     choice = [next(i for i, o in enumerate(p["opts"]) if o[0] == 0 and o[1] == 0) for p in per_farm]
     total = alone.copy()
+
+    def seqs_with(fi, j):
+        return [tuple(per_farm[k]["cands"][(per_farm[k]["opts"][j if k == fi else choice[k]])[0]]["seq"]) for k in range(len(per_farm))]
     for _ in range(4):
         improved = False
         for fi, p in enumerate(per_farm):
             rest = total - p["opts"][choice[fi]][2]
-            scores = [weekly_peak(rest + o[2])[0] + 1e-6 * abs(o[1]) for o in p["opts"]]
+            scores = [weekly_peak(rest + o[2])[0] / pk_ref + 2.0 * _glut(seqs_with(fi, j), areas, market_cap) + 1e-6 * abs(o[1])
+                      for j, o in enumerate(p["opts"])]
             j = int(np.argmin(scores))
             if j != choice[fi]:
                 choice[fi], total, improved = j, rest + p["opts"][j][2], True
@@ -186,15 +218,26 @@ def canal(farms: list[dict], site_runs: dict, tolerance: float = 10.0, options: 
             own_best=dict(seq=own["seq"], total=own["total"], water_m3=own["water_m3"]["median"]),
             coordinated=dict(seq=ch["seq"], total=ch["total"], water_m3=ch["water_m3"]["median"],
                              profit=ch["profit"]["median"], gives_up=round(own["total"] - ch["total"], 1), summer_sowing=sow)))
+    conc = dict(current=concentration([tuple(p["existing"]["seq"]) for p in per_farm], areas),
+                each_alone=concentration([tuple(p["cands"][0]["seq"]) for p in per_farm], areas),
+                coordinated=concentration([tuple(p["cands"][p["opts"][c][0]]["seq"]) for p, c in zip(per_farm, choice)], areas),
+                cap=market_cap, perishable=sorted(PERISHABLE), source="assumption:market_cap")
+    over = [dict(season=se, crop=c, share=v) for se, d in conc["coordinated"].items() for c, v in d.items() if c in PERISHABLE and v > market_cap + 1e-9]
+    conc["cap_met"] = not over
+    conc["over_cap"] = over
+    if over:
+        conc["hint"] = dict(en="Not every farm has a good alternative within the tolerance; allow a larger tolerance to spread the market further.",
+                            ar="مش كل المزارع عندها بديل كويس في حدود السماحية؛ زوّد السماحية عشان نوزّع السوق أكتر.")
     return dict(
-        farms=farms_out, tolerance=tolerance, shifts_days=list(SHIFTS), week_start=str(start.date()),
+        farms=farms_out, tolerance=tolerance, shifts_days=list(SHIFTS), week_start=str(start.date()), market=conc,
         weekly_m3=dict(current=weeks(now), each_alone=weeks(alone), coordinated=weeks(total)),
         peak_week_m3=dict(current=round(pk_now), each_alone=round(pk_alone), coordinated=round(pk_coord)),
         peak_date=dict(current=str((start + pd.Timedelta(days=i_now)).date()), each_alone=str((start + pd.Timedelta(days=i_alone)).date()),
                        coordinated=str((start + pd.Timedelta(days=i_coord)).date())),
         season_total_m3=dict(current=round(float(now.sum())), each_alone=round(float(alone.sum())), coordinated=round(float(total.sum()))),
         method="options: rotations within the tolerance of each farm's own best score × summer sowing moved −14/0/+14 days "
-               "(inside the planting window); greedy search for the lowest canal peak 7-day demand",
+               "(inside the planting window); greedy search for the lowest canal peak 7-day demand, with a penalty when one "
+               "perishable crop would cover more than the market cap of the group's area in a season",
         source="computed: replayed daily irrigation (FAO-56 on nasa:POWER, climate-adjusted) × farm area")
 
 DEMO_CANAL = [

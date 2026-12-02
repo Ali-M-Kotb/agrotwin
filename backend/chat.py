@@ -27,16 +27,11 @@ def norm_ar(s: str) -> str:
     s = re.sub(r"[ً-ْـ]", "", s.translate(_AR_DIGITS))
     return (s.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا").replace("ة", "ه").replace("ى", "ي").lower())
 
-CROP_WORDS = {
-    "wheat": ["قمح", "wheat"], "barley": ["شعير", "barley"], "berseem": ["برسيم", "berseem", "clover"],
-    "faba": ["فول", "faba", "bean"], "sugarbeet": ["بنجر", "beet"], "potato": ["بطاطس", "بطاطا", "potato"],
-    "maize": ["ذره", "دره", "maize", "corn"], "sorghum": ["رفيعه", "sorghum"], "rice": ["رز", "ارز", "rice"],
-    "cotton": ["قطن", "cotton"], "tomato": ["طماطم", "قوطه", "tomato"], "soybean": ["صويا", "soy"],
-}
-WINTER = {"wheat", "barley", "berseem", "faba", "sugarbeet", "potato"}
-AR_NAME = {"wheat": "القمح", "barley": "الشعير", "berseem": "البرسيم", "faba": "الفول البلدي", "sugarbeet": "البنجر",
-           "potato": "البطاطس", "maize": "الدرة الشامية", "sorghum": "الدرة الرفيعة", "rice": "الرز", "cotton": "القطن",
-           "tomato": "الطماطم", "soybean": "فول الصويا", "fallow": "أرض بور"}
+from crops import AR_SHORT, CROPS, WORDS, ar_name, season_keys
+
+CROP_WORDS = {c: [norm_ar(w) if not w.isascii() else w for w in ws] for c, ws in WORDS.items()}   # one crop table: backend/crops.py
+WINTER = set(season_keys("winter"))
+AR_NAME = {**{c: ar_name(c) for c in CROPS}, "fallow": AR_SHORT["fallow"]}
 
 def crops_in(text: str) -> list[str]:
     t = norm_ar(text)
@@ -51,7 +46,7 @@ def crops_in(text: str) -> list[str]:
     for _, c in found:
         if c == "maize" and "sorghum" in out:
             continue
-        if c == "faba" and "soybean" in [x for _, x in found]:
+        if c == "faba" and any(x in ("soybean", "groundnut") for _, x in found):   # «فول صويا», «فول سوداني» are not faba
             continue
         if c not in out:
             out.append(c)
@@ -100,8 +95,8 @@ def k(n: float) -> str:
 TOOLS = [
     dict(name="recommend_rotation", description="Replay crop rotations for the farmer's field on NASA POWER weather since 1991 and return the top suggestions with profit range (EGP per feddan per year), irrigation water (m³ per feddan per year) and the share of good years. Use for: what to plant, profit, saving water.",
          input_schema=dict(type="object", properties=dict(
-             winter=dict(type="string", description="farmer's current winter crop key (wheat, barley, berseem, faba, sugarbeet, potato)"),
-             summer=dict(type="string", description="farmer's current summer crop key (maize, sorghum, rice, cotton, tomato, soybean)")))),
+             winter=dict(type="string", description="farmer's current winter crop key (" + ", ".join(season_keys("winter")) + ")"),
+             summer=dict(type="string", description="farmer's current summer crop key (" + ", ".join(season_keys("summer")) + ")")))),
     dict(name="irrigation_plan", description="Next 16 days: when to irrigate and how much (m³ per feddan), from the FAO-56 water balance on NASA POWER plus the Open-Meteo forecast.",
          input_schema=dict(type="object", properties={})),
     dict(name="weather_forecast", description="16-day weather totals for the field: rain (mm), reference evapotranspiration (mm), hottest day (°C). Source Open-Meteo (non-NASA).",

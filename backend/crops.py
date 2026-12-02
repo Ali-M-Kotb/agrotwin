@@ -5,7 +5,11 @@ Sources (each field below is tagged with one of these):
   FAO56_T12  Kc ini / mid / end FAO-56 Table 12 (wheat: non-frozen-soil row 0.70; berseem: averaged
              cutting effects 0.40/0.90/0.85, both per the FAO-56 check in Yaseen Abdelal's AgroTwin crops.yaml)
   FAO56_T22  max root depth and depletion fraction p (range midpoints)
-  FAO33      seasonal yield response factor Ky, FAO Irrigation & Drainage Paper 33
+  FAO33      seasonal yield response factor Ky, FAO Irrigation & Drainage Paper 33 (as reprinted in FAO-56 Table 24);
+             crops missing there (lentil, flax, carrot) take the value of the nearest listed crop, tagged
+             assumption:ky_<crop> in KY_ASSUMED below
+  Crops added 2 Dec 2026 (onion, carrot, lentil, flax, groundnut, sunflower, sweet pepper): stage lengths,
+             Kc, root depth and p read from the FAO-56 tables (fao.org/4/x0490e/x0490e0b.htm, x0490e0e.htm)
   heat       Tmax limits in the sensitive window: commonly cited agronomic thresholds,
              tagged assumption:heat_limits until an agronomist reviews them
   calendar   sowing dates for Egypt / Morocco: assumption:planting_windows
@@ -82,7 +86,61 @@ CROPS = {
                     sow=(5, 20), stages=(20, 35, 60, 25), kc=(0.40, 1.15, 0.50), root_m=0.9, p=0.50,
                     ky=0.85, heat_tmax=37, critical=(55, 95), n_credit=(15, 40), residue=4, rainfed_ok=False,
                     price=22000, yield_t=1.3, cost=15000),
+    # --- added 2 Dec 2026 -------------------------------------------------------------------------------------
+    # winter: T11 onion (dry) Mediterranean 15/25/70/40; T12 dry onion 0.7/1.05/0.75; T22 0.3–0.6 m, p 0.30; Ky 1.1
+    "onion": dict(name="Onion (dry)", name_ar="البصل", season="winter", family="Amaryllidaceae",
+                  sow=(12, 15), stages=(15, 25, 70, 40), kc=(0.70, 1.05, 0.75), root_m=0.45, p=0.30,
+                  ky=1.10, heat_tmax=35, critical=(80, 130), n_credit=(0, 0), residue=1, rainfed_ok=False,
+                  price=5500, yield_t=14.9, cost=50000),
+    # T11 carrots (arid, Oct/Jan) 20/30/50/20; T12 0.7/1.05/0.95; T22 0.5–1.0 m, p 0.35; Ky assumed (cabbage)
+    "carrot": dict(name="Carrot", name_ar="الجزر", season="winter", family="Apiaceae",
+                   sow=(10, 15), stages=(20, 30, 50, 20), kc=(0.70, 1.05, 0.95), root_m=0.75, p=0.35,
+                   ky=0.95, heat_tmax=30, critical=(50, 100), n_credit=(0, 0), residue=1, rainfed_ok=False,
+                   price=9000, yield_t=12.1, cost=30000),
+    # T11 lentil (Europe) 20/30/60/40; T12 legumes 0.4 / 1.10 / 0.30; T22 0.6–0.8 m, p 0.50; Ky assumed (peas 1.15)
+    "lentil": dict(name="Lentil", name_ar="العدس", season="winter", family="Fabaceae",
+                   sow=(11, 10), stages=(20, 30, 60, 40), kc=(0.40, 1.10, 0.30), root_m=0.70, p=0.50,
+                   ky=1.15, heat_tmax=30, critical=(70, 110), n_credit=(15, 40), residue=3, rainfed_ok=False,
+                   price=48600, yield_t=1.07, cost=15000),
+    # T11 flax (Europe) 25/35/50/40; T12 fibre crops 0.35 / 1.10 / 0.25; T22 1.0–1.5 m, p 0.50; Ky assumed (wheat 1.05)
+    "flax": dict(name="Flax (linseed)", name_ar="الكتان", season="winter", family="Linaceae",
+                 sow=(11, 10), stages=(25, 35, 50, 40), kc=(0.35, 1.10, 0.25), root_m=1.25, p=0.50,
+                 ky=1.05, heat_tmax=30, critical=(60, 100), n_credit=(0, 0), residue=3, rainfed_ok=False,
+                 price=40300, yield_t=0.67, cost=18000),
+    # summer: T11 groundnut 25/35/45/25; T12 legumes 0.4 / 1.15 / 0.60; T22 0.5–1.0 m, p 0.50; Ky 0.70
+    "groundnut": dict(name="Groundnut (peanut)", name_ar="الفول السوداني", season="summer", family="Fabaceae",
+                      sow=(5, 1), stages=(25, 35, 45, 25), kc=(0.40, 1.15, 0.60), root_m=0.75, p=0.50,
+                      ky=0.70, heat_tmax=38, critical=(45, 90), n_credit=(15, 40), residue=3, rainfed_ok=False,
+                      price=50000, yield_t=1.58, cost=30000),
+    # T11 sunflower (Medit.) 25/35/45/25; T12 oil crops 0.35 / 1.0–1.15 (1.075) / 0.35; T22 0.8–1.5 m, p 0.45; Ky 0.95
+    "sunflower": dict(name="Sunflower", name_ar="عباد الشمس", season="summer", family="Asteraceae",
+                      sow=(5, 15), stages=(25, 35, 45, 25), kc=(0.35, 1.075, 0.35), root_m=1.15, p=0.45,
+                      ky=0.95, heat_tmax=38, critical=(60, 95), n_credit=(0, 0), residue=4, rainfed_ok=False,
+                      price=15000, yield_t=1.30, cost=16000),
+    # T11 sweet peppers (Medit.) 25/35/40/20; T12 Solanum family 0.6 / 1.05 / 0.90; T22 0.5–1.0 m, p 0.30; Ky 1.1
+    "pepper": dict(name="Sweet pepper", name_ar="الفلفل", season="summer", family="Solanaceae",
+                   sow=(4, 1), stages=(25, 35, 40, 20), kc=(0.60, 1.05, 0.90), root_m=0.75, p=0.30,
+                   ky=1.10, heat_tmax=35, critical=(50, 90), n_credit=(0, 0), residue=2, rainfed_ok=False,
+                   price=9000, yield_t=7.8, cost=70000),
 }
+
+# Ky missing from FAO-33 / FAO-56 Table 24: value of the nearest listed crop (shown in the Scientist lens).
+KY_ASSUMED = {"carrot": "assumption:ky_carrot (cabbage 0.95, FAO-56 Table 24)", "lentil": "assumption:ky_lentil (peas 1.15)",
+              "flax": "assumption:ky_flax (wheat 1.05)"}
+
+# How farmers name each crop (Egyptian Arabic, normalised: no hamza/taa marbuta, see chat.norm_ar) and in English.
+WORDS = {
+    "wheat": ["قمح", "wheat"], "barley": ["شعير", "barley"], "berseem": ["برسيم", "berseem", "clover"],
+    "faba": ["فول", "faba", "bean"], "sugarbeet": ["بنجر", "beet"], "potato": ["بطاطس", "بطاطا", "potato"],
+    "maize": ["ذره", "دره", "maize", "corn"], "sorghum": ["رفيعه", "sorghum"], "rice": ["رز", "ارز", "rice"],
+    "cotton": ["قطن", "cotton"], "tomato": ["طماطم", "قوطه", "tomato"], "soybean": ["صويا", "soy"],
+    "onion": ["بصل", "onion"], "carrot": ["جزر", "carrot"],
+    "lentil": ["عدس", "lentil"], "flax": ["كتان", "flax", "linseed"],
+    "groundnut": ["فول سوداني", "سوداني", "peanut", "groundnut"], "sunflower": ["عباد الشمس", "عباد", "دوار الشمس", "sunflower"],
+    "pepper": ["فلفل", "pepper"],
+}
+# Short spoken Arabic names (what a farmer says), where they differ from name_ar.
+AR_SHORT = {"faba": "الفول البلدي", "sugarbeet": "البنجر", "rice": "الرز", "fallow": "أرض بور"}
 
 # Rain-fed fields on the north-west coast and the Maghreb are low-input (no fertiliser
 # programme, little labour); Delta cost studies would make every rain-fed crop a loss.
@@ -95,7 +153,16 @@ FALLOW_INFO = dict(name="Fallow", name_ar="بور (بدون زراعة)", family
 FAMILY_AR = {
     "Poaceae": "النجيلية", "Fabaceae": "البقولية", "Amaranthaceae": "القطيفية",
     "Solanaceae": "الباذنجانية", "Malvaceae": "الخبازية", "Rosaceae": "الوردية",
+    "Amaryllidaceae": "الثومية", "Brassicaceae": "الصليبية", "Apiaceae": "الخيمية", "Linaceae": "الكتانية", "Asteraceae": "المركبة",
 }
+
+
+def season_keys(season: str) -> list[str]:
+    return [c for c, v in CROPS.items() if v["season"] == season]
+
+
+def ar_name(c: str) -> str:
+    return AR_SHORT.get(c) or (CROPS[c]["name_ar"] if c in CROPS else c)
 
 N_PRICE_EGP_KG = 25.0   # assumption:prices_default until prices.csv has a quoted n_price
 

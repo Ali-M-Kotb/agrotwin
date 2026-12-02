@@ -39,3 +39,17 @@ so all 32 years keep equal weight. SEAS5 stays context-only (no hindcasts for bi
 The leaf model runs on Vercel as an int8 ONNX export of the same checkpoint (22 MB, identical top-1 answers to PyTorch on 495 held-out
 images) instead of a separate GPU host. Whisper runs in the visitor's browser (transformers.js) instead of a server: Vercel functions
 cannot hold it, and a browser model keeps audio on the device. Robot uploads on the public site need AGROTWIN_TOKEN.
+
+## DEC-011 · Farmland check from three independent records (2 Dec)
+A single map is not enough for advice farmers depend on: ESA WorldCover (10 m, 2021) misses land reclaimed since, MODIS land
+cover (500 m) is too coarse at field edges, greenness alone can be fooled. Two maps agreeing on cropland, or repeated crop
+seasons in the greenness record, make farmland; built-up, water or never-green bare land rule a point out. Thresholds are
+named assumptions; qa/land_check.py measures the result against OpenStreetMap land use. The farmer can override, flagged.
+
+## DEC-012 · Fewer crops rather than guessed prices (2 Dec)
+FAOSTAT producer prices inflated to 2026 overstated vegetables (onion 13,600 EGP/t vs 3,500–7,500 reported in 2026), so
+2026 quotes are used where found and crops without a trustworthy farm-gate price (cabbage, watermelon, sesame) were left out.
+
+## DEC-013 · Coordinate water AND markets (2 Dec)
+Planned alone, every farm in the demo canal picked carrots (100 % of the land): a price crash. Group coordination now
+penalises any perishable crop above 40 % of the group's area per season (assumption:market_cap), alongside the canal peak.

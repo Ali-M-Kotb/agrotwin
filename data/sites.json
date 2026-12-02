@@ -2,7 +2,7 @@
   {"id": "delta_01", "name": "Kafr El-Sheikh, Nile Delta", "name_ar": "كفر الشيخ، الدلتا", "lat": 31.25, "lon": 30.95,
    "irrigated": true, "existing": ["wheat", "rice"], "default": true, "country": "EG",
    "role": "Irrigated Delta plot: the water-saving story", "generated_by": "Claude (AI) under human review"},
-  {"id": "coast_01", "name": "Matrouh coast, rain-fed", "name_ar": "ساحل مطروح، زراعة مطرية", "lat": 31.28, "lon": 27.35,
+  {"id": "coast_01", "name": "Matrouh coast, rain-fed", "name_ar": "ساحل مطروح، زراعة مطرية", "lat": 31.273, "lon": 27.350,
    "irrigated": false, "existing": ["barley", "fallow"], "country": "EG",
    "role": "Rain-fed plot: the Scout fusion demo (no irrigation log needed)", "generated_by": "Claude (AI) under human review"},
   {"id": "intl_01", "name": "Saïs plain, Morocco", "name_ar": "سهل سايس، المغرب", "lat": 33.90, "lon": -5.45,

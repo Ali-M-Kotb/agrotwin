@@ -1,6 +1,6 @@
 # Status snapshot
 
-> Updated: 2026-12-02 · Version **0.7.0** · Tests: `make test` → 42 passed, 2 skipped without torch
+> Updated: 2026-12-02 · Version **0.8.0** · Tests: `make test` → 55 passed, 2 skipped without torch
 
 ## One line
 
@@ -24,6 +24,7 @@ Scout posts a real run. Deck and video are not started.
 | `/methods` page with live numbers | done |
 | Map (GIBS layers, drawing, inspector, farms) | done |
 | Leaf model on the cloud (ONNX) and Whisper in the browser | done (v0.7.0) |
+| Farmland check, 19 crops, rice/soil rules, neighbour groups, seed exchange | done (v0.8.0); shared storage needs Upstash on Vercel |
 
 ## Blocked / waiting on humans
 

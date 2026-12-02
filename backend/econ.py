@@ -94,6 +94,9 @@ SALT_TOLERANCE = {
     "wheat": (6.0, 7.1), "barley": (8.0, 5.0), "berseem": (1.5, 5.7), "faba": (1.6, 9.6), "sugarbeet": (7.0, 5.9),
     "potato": (1.7, 12.0), "maize": (1.7, 12.0), "sorghum": (6.8, 16.0), "rice": (3.0, 12.0), "cotton": (7.7, 5.2),
     "tomato": (2.5, 9.9), "soybean": (5.0, 20.0),
+    # FAO-56 Table 23 (range midpoints where a range is given); lentil and sunflower have no entry, so no salt factor
+    "onion": (1.2, 16.0), "carrot": (1.0, 14.0), "flax": (1.7, 12.0), "groundnut": (3.2, 29.0),
+    "pepper": (1.6, 13.0),
 }
 SALT_SOURCE = "FAO-29 (Ayers & Westcot 1985) Table 4, Maas–Hoffman salt tolerance"
 

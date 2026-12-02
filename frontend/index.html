@@ -9,7 +9,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/vendor/leaflet.css">
-<link rel="stylesheet" href="/static/style.css?v=0.7.0">
+<link rel="stylesheet" href="/static/style.css?v=0.8.0">
 </head>
 <body data-lens="farmer" data-mode="simple">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -33,6 +33,7 @@
     <button data-mode="advanced" data-i18n="mode_advanced"></button>
   </nav>
   <button id="btn-plan" class="planbtn"><svg><use href="#i-mic"/></svg><span data-i18n="pm_button"></span></button>
+  <button id="btn-together" class="txt together-btn" data-i18n="tg_button"></button>
   <nav class="seg lens adv" role="tablist" aria-label="Reader">
     <button data-lens="farmer" data-i18n="lens_farmer" role="tab"></button>
     <button data-lens="investor" data-i18n="lens_investor" role="tab"></button>
@@ -95,6 +96,7 @@
       <h1 id="wiz-field">—</h1>
       <div id="site-meta" class="meta"></div>
       <div id="site-chips" class="chips"></div>
+      <div id="land" aria-live="polite"></div>
     </section>
 
     <section class="s-steps">
@@ -277,11 +279,13 @@
 
 <script src="/static/vendor/leaflet.js"></script>
 <script src="/static/vendor/plotly.min.js"></script>
-<script src="/static/map.js?v=0.7.0"></script>
-<script src="/static/app.js?v=0.7.0"></script>
-<script src="/static/whisper.js?v=0.7.0"></script>
-<script src="/static/chat.js?v=0.7.0"></script>
-<script src="/static/plan.js?v=0.7.0"></script>
-<script>Chat.init(); document.getElementById("btn-plan").onclick = () => PlanUI.toggle();</script>
+<script src="/static/map.js?v=0.8.0"></script>
+<script src="/static/app.js?v=0.8.0"></script>
+<script src="/static/whisper.js?v=0.8.0"></script>
+<script src="/static/chat.js?v=0.8.0"></script>
+<script src="/static/plan.js?v=0.8.0"></script>
+<script src="/static/together.js?v=0.8.0"></script>
+<script>Chat.init(); document.getElementById("btn-plan").onclick = () => PlanUI.toggle();
+document.getElementById("btn-together").onclick = () => TogetherUI.toggle();</script>
 </body>
 </html>

@@ -106,7 +106,9 @@ def make_plan(site: dict, wx: dict, profile: dict, prices: dict, soil_class: str
     plan = rp.Plan(existing=(p["winter"], p["summer"]), candidates=[c for c in CROPS if c not in (p.get("exclude") or [])],
                    weights=pri, irrigated=irrigated, soil_class=soil_class, salinity_ece=float(p.get("salinity_ece") or 0),
                    canal_short_prob=p.get("canal_short_prob"), price_overrides=overrides,
-                   water_cap_m3=({"winter": 0.4 * budget, "summer": 0.6 * budget} if (budget and irrigated) else None))
+                   water_cap_m3=({"winter": 0.4 * budget, "summer": 0.6 * budget} if (budget and irrigated) else None),
+                   excluded=dict(p.get("_excluded") or {}))
+    p.pop("_excluded", None)
     res = rp.run(wx, plan, prices, clay)
     ov = rp.effective_overrides(plan)
     must = set(p.get("must_include") or [])
@@ -171,8 +173,8 @@ def make_plan(site: dict, wx: dict, profile: dict, prices: dict, soil_class: str
     risks = []
     if plan.salinity_ece and plan.salinity_ece > 0:
         sens = [x["crop"] for x in sched if x["salt_factor"] < 0.9]
-        AR = {"wheat": "القمح", "barley": "الشعير", "berseem": "البرسيم", "faba": "الفول", "sugarbeet": "البنجر", "potato": "البطاطس", "maize": "الدرة الشامية",
-              "sorghum": "الدرة الرفيعة", "rice": "الرز", "cotton": "القطن", "tomato": "الطماطم", "soybean": "فول الصويا"}
+        from crops import ar_name
+        AR = {c: ar_name(c) for c in CROPS}
         ss = sorted(set(sens))
         risks.append(dict(kind="salinity", text=f"Soil ECe {plan.salinity_ece:g} dS/m: yield cut for " + (", ".join(ss) or "none of the planned crops"),
                           text_ar=f"ملوحة التربة {plan.salinity_ece:g} دسي سيمنز/م: المحصول بيقلّ في " + ("، ".join(AR.get(c, c) for c in ss) or "ولا محصول في الخطة"),

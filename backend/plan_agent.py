@@ -21,7 +21,7 @@ from datetime import date
 from pathlib import Path
 
 import chat as ch
-from crops import CROPS
+from crops import CROPS, ar_name, season_keys
 
 ROOT = Path(__file__).resolve().parent.parent
 from paths import DATA
@@ -29,15 +29,15 @@ SESS = DATA / "plans"
 MODEL = "claude-opus-5-5"
 SLOTS = ("crops", "area", "salinity", "canal", "priority")
 # Crops AgroTwin cannot model yet (no FAO-56 parameters / prices in the engine). Named back to the farmer, never guessed.
-UNKNOWN_CROPS = {"بصل": ("البصل", "onion"), "ثوم": ("التوم", "garlic"), "مانجو": ("المانجا", "mango"), "مانجا": ("المانجا", "mango"),
+UNKNOWN_CROPS = {"ثوم": ("التوم", "garlic"), "مانجو": ("المانجا", "mango"), "مانجا": ("المانجا", "mango"),
                  "موالح": ("الموالح", "citrus"), "برتقال": ("البرتقال", "oranges"), "يوسفي": ("اليوسفي", "mandarins"), "ليمون": ("الليمون", "lemons"),
-                 "عنب": ("العنب", "grapes"), "بطيخ": ("البطيخ", "watermelon"), "خيار": ("الخيار", "cucumber"), "فلفل": ("الفلفل", "peppers"),
+                 "عنب": ("العنب", "grapes"), "بطيخ": ("البطيخ", "watermelon"), "خيار": ("الخيار", "cucumber"),
                  "قصب": ("القصب", "sugarcane"), "نخل": ("النخل", "date palms"), "زيتون": ("الزيتون", "olives"), "سمسم": ("السمسم", "sesame"),
-                 "فول سوداني": ("الفول السوداني", "peanuts"), "كتان": ("الكتان", "flax"), "onion": ("البصل", "onion"), "garlic": ("التوم", "garlic"),
+                 "garlic": ("التوم", "garlic"),
                  "mango": ("المانجا", "mango"), "citrus": ("الموالح", "citrus"), "orange": ("البرتقال", "oranges"), "grape": ("العنب", "grapes"),
                  "watermelon": ("البطيخ", "watermelon"), "sugarcane": ("القصب", "sugarcane"), "olive": ("الزيتون", "olives"), "date palm": ("النخل", "date palms")}
-KNOWN_AR = "قمح، شعير، برسيم، فول بلدي، بنجر، بطاطس، درة شامية، درة رفيعة، رز، قطن، طماطم، فول صويا"
-KNOWN_EN = "wheat, barley, berseem, faba bean, sugar beet, potato, maize, sorghum, rice, cotton, tomato, soybean"
+KNOWN_AR = "، ".join(ar_name(c) for c in CROPS)
+KNOWN_EN = ", ".join(CROPS[c]["name"].lower() for c in CROPS)
 
 # ---------------------------------------------------------------------------
 # session store
@@ -440,9 +440,9 @@ LANGUAGE
 - 1 to 3 short sentences. No lists, no markdown, no bold, no emoji.
 
 CROPS (the only crops AgroTwin can model; use these exact Arabic names)
-winter: wheat=القمح, barley=الشعير, berseem=البرسيم, faba=الفول البلدي, sugarbeet=بنجر السكر, potato=البطاطس
-summer: maize=الدرة الشامية, sorghum=الدرة الرفيعة, rice=الرز, cotton=القطن, tomato=الطماطم, soybean=فول الصويا
-Any other crop (onion, garlic, mango, citrus, grapes, oats...) is NOT modelled: say so plainly and never suggest it.
+winter: __WINTER__
+summer: __SUMMER__
+Any other crop (garlic, watermelon, mango, citrus, grapes, oats...) is NOT modelled: say so plainly and never suggest it.
 
 WHAT TO DO
 - Whenever the farmer states facts (crops, area in feddans, salinity, canal water, what matters), call update_profile with the crop KEYS above.
@@ -453,11 +453,14 @@ WHAT TO DO
   call update_profile and then make_plan in the same turn. Do not describe a plan yourself; the app shows it.
 - Never invent numbers. Never promise outcomes. The decision is the farmer's."""
 
+SYSTEM = (SYSTEM.replace("__WINTER__", ", ".join(f"{c}={ar_name(c)}" for c in season_keys("winter")))
+                .replace("__SUMMER__", ", ".join(f"{c}={ar_name(c)}" for c in season_keys("summer"))))
+
 TOOLS = [
     dict(name="update_profile", description="Update the farm profile. Crop keys: " + ", ".join(CROPS) + ". canal_short_prob: share of summers with canal shortage (0.05 rarely, 0.25 sometimes, 0.5 often). salinity_ece in dS/m (4 if salty but untested). priorities: weights 1–2 for water, soil, profit, risk.",
          input_schema=dict(type="object", properties=dict(
-             winter=dict(type="string", enum=["wheat", "barley", "berseem", "faba", "sugarbeet", "potato", "fallow"], description="current winter crop key"),
-             summer=dict(type="string", enum=["maize", "sorghum", "rice", "cotton", "tomato", "soybean", "fallow"], description="current summer crop key"),
+             winter=dict(type="string", enum=season_keys("winter") + ["fallow"], description="current winter crop key"),
+             summer=dict(type="string", enum=season_keys("summer") + ["fallow"], description="current summer crop key"),
              area_feddan=dict(type="number"), salinity_ece=dict(type="number"),
              canal_short_prob=dict(type="number"), exclude=dict(type="array", items=dict(type="string")),
              must_include=dict(type="array", items=dict(type="string")),
@@ -471,8 +474,8 @@ def _slim(plan):
                 runner_up=plan.get("runner_up"), schedule=[{k: x[k] for k in ("crop", "season", "sow", "harvest", "water_m3_per_feddan", "yield_t_per_feddan")} for x in plan["schedule"]],
                 risks=[r["text"] for r in plan["risks"]], field_index=plan["field_index"].get("factor"), searched=plan["searched"])
 
-WINTER_KEYS = {"wheat", "barley", "berseem", "faba", "sugarbeet", "potato"}
-SUMMER_KEYS = {"maize", "sorghum", "rice", "cotton", "tomato", "soybean"}
+WINTER_KEYS = set(season_keys("winter"))
+SUMMER_KEYS = set(season_keys("summer"))
 ALLOWED = {"winter", "summer", "area_feddan", "salinity_ece", "canal_short_prob", "exclude", "must_include", "priorities"}
 
 def _repair(a: dict) -> dict:
@@ -535,8 +538,10 @@ TALK = """You are AgroTwin, a friendly farm-planning assistant for Egyptian smal
 - Answer ONLY from the FACTS below (the farmer's profile and the plan AgroTwin computed from NASA data). If the answer is
   not in the facts, say you don't know and suggest asking the local agricultural extension officer. Do not invent agronomy.
 - Use only numbers that appear in the FACTS. Never promise outcomes; the decision is the farmer's.
-- Modelled crops only: القمح، الشعير، البرسيم، الفول البلدي، بنجر السكر، البطاطس، الدرة الشامية، الدرة الرفيعة، الرز، القطن، الطماطم، فول الصويا.
+- Modelled crops only: __ALL_AR__.
 - If the farmer wants to change the plan, tell him to say it simply, e.g. «عايز أزرع رز» or «عايز أوفّر مية»."""
+
+TALK = TALK.replace("__ALL_AR__", "، ".join(ar_name(c) for c in CROPS))
 
 def _facts(s: dict) -> dict:
     f = dict(profile={k: v for k, v in s["profile"].items()})

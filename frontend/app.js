@@ -38,7 +38,12 @@ function cname(c) {
 }
 async function api(path, opts = {}) {
   const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
-  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    const e = new Error(typeof j.detail === "string" ? j.detail : (j.detail && j.detail.message) || r.statusText);
+    e.status = r.status; e.detail = j.detail;
+    throw e;
+  }
   return r.json();
 }
 function busy(on) { $("#loading").classList.toggle("hidden", !on); $("#loading-text").textContent = t("loading"); }
@@ -109,6 +114,8 @@ function body(extra = {}) {
     weights: Object.fromEntries(["water", "soil", "profit", "risk"].map((k) => [k, +$("#w-" + k).value])),
     rain_mult: 1 + +$("#x-rain").value / 100, temp_offset: +$("#x-warm").value, price_mult: 1 + +$("#x-price").value / 100,
     water_cap_m3: $("#cap-on").checked ? { winter: +$("#cap-w").value, summer: +$("#cap-s").value } : null,
+    land_lat: S.site.plat ?? null, land_lon: S.site.plon ?? null,
+    land_check: S.site.approx ? "approximate" : (S.landOverride ? "override" : "on"),
     ...extra,
   };
 }
@@ -212,8 +219,43 @@ async function savePlan() {
   toast(t("plan_saved"));
 }
 
+// ---------------------------------------------------------------------------
+// farmland check: three satellite records decide whether crop advice makes sense here (backend/landcheck.py)
+// ---------------------------------------------------------------------------
+const WC_AR = { 10: "أشجار", 20: "شجيرات", 30: "حشائش", 40: "أرض زراعية", 50: "مباني", 60: "أرض جرداء", 80: "مية", 90: "أرض رطبة" };
+const LC_AR = { 12: "أرض زراعية", 13: "مباني", 14: "زراعة مختلطة", 16: "أرض جرداء", 17: "مية", 10: "حشائش", 7: "شجيرات متفرقة" };
+function landHTML(land, opts = {}) {
+  if (!land) return "";
+  const ar = S.lang === "ar", v = land.verdict || "unknown";
+  if (v === "checking") return `<div class="land checking"><span class="dot"></span>${t("land_checking")}</div>`;
+  const ev = land.evidence || [];
+  const wc = ev.find((e) => e.kind === "worldcover"), lc = ev.find((e) => e.kind === "modis_landcover"), g = ev.find((e) => e.kind === "greenness");
+  const items = [];
+  if (wc) items.push(`<li>${esc(t("land_ev_wc", { cls: ar ? (WC_AR[wc.centre] || wc.centre_name) : wc.centre_name, crop: digits(Math.round(wc.crop_share * 100)), m: digits(wc.window_m) }))} <span class="chip-num" data-src="${esc(wc.source)}">${t("source")}</span></li>`);
+  if (lc) items.push(`<li>${esc(t("land_ev_lc", { cls: ar ? (LC_AR[lc.recent] || lc.recent_name) : lc.recent_name }))} <span class="chip-num" data-src="${esc(lc.source)}">${t("source")}</span></li>`);
+  if (g) items.push(`<li>${esc(t("land_ev_green", { n: digits(g.crop_years), y: digits(g.years), peak: digits(g.max_ndvi) }))} <span class="chip-num" data-src="${esc(g.source)}">${t("source")}</span></li>`);
+  const text = land.text ? land.text[ar ? "ar" : "en"] : "";
+  const over = land.overridden ? `<div class="meta">${t("land_overridden")}</div>` : "";
+  const btn = opts.blocked ? `<p class="meta">${t("land_move")}</p><button class="ghost small" id="btn-land-override">${t("land_override")}</button>` : "";
+  return `<div class="land ${v}"><div class="land-h"><b>${t("land_" + v)}</b>${land.confidence ? ` <small>${digits(Math.round(land.confidence * 100))}%</small>` : ""}</div>
+    <div>${esc(text)}</div>${items.length && (opts.full || v !== "farmland") ? `<ul>${items.join("")}</ul>` : ""}${over}${btn}</div>`;
+}
+function showLand(land, opts = {}) {
+  S.land = land;
+  $("#land").innerHTML = landHTML(land, opts);
+  const b = $("#btn-land-override");
+  if (b) b.onclick = () => { S.landOverride = true; $("#hero").innerHTML = ""; simulate(); };
+}
+function showBlocked(land) {
+  S.result = null;
+  showLand(land, { blocked: true, full: true });
+  $("#hero").innerHTML = `<div class="kicker">${t("land_blocked_title")}</div><div class="why">${esc(land.text ? land.text[S.lang === "ar" ? "ar" : "en"] : "")}</div>`;
+  $("#rotations").innerHTML = ""; $("#showdown-sub").textContent = "";
+}
+
 async function selectSite(s) {
   const mine = ++S.selSeq;
+  if (!S.site || Math.abs(S.site.lat - s.lat) > 1e-4 || Math.abs(S.site.lon - s.lon) > 1e-4) S.landOverride = false;
   S.site = s;
   if (s.polygon) MapUI.setField(s.polygon);
   else if (s.id) MapUI.setField(null);
@@ -222,9 +264,21 @@ async function selectSite(s) {
   S.map.flyTo([s.lat, s.lon], Math.max(S.map.getZoom(), s.polygon ? 15 : 11), { duration: 0.8 });
   renderSiteChips();
   busy(true);
+  if (s.approx) showLand({ verdict: "not_checked", text: { en: "Approximate location: tap your exact field on the map to check the land.", ar: "مكان تقريبي: دوس على أرضك بالظبط في الخريطة عشان نتأكد إنها أرض زراعية." } });
+  else showLand({ verdict: "checking" });
+  const landP = s.approx ? Promise.resolve(null) : api(`/api/land?lat=${s.plat ?? s.lat}&lon=${s.plon ?? s.lon}`).catch(() => null);
   try {
-    const d = await api(`/api/site?lat=${s.lat}&lon=${s.lon}`);
+    const [d, land] = await Promise.all([api(`/api/site?lat=${s.lat}&lon=${s.lon}`), landP]);
     if (mine !== S.selSeq) return;
+    if (land) {
+      if (land.verdict === "not_farmland" && !S.landOverride) {
+        const m0 = d.meta || {};
+        S.siteData = d; siteMeta(); showBlocked(land);
+        $("#wiz-field").textContent = s.farmName || (S.lang === "ar" ? (m0.name_ar || m0.name) : m0.name);
+        return;
+      }
+      showLand(land);
+    }
     S.siteData = d;
     const meta = d.meta || {};
     if (meta.existing && !s.farmName) { $("#ex-w").value = meta.existing[0]; $("#ex-s").value = meta.existing[1]; }
@@ -289,6 +343,7 @@ async function simulate(reason) {
     loadInvest();
     if (S.canal) runCanal.stale = true;
   } catch (e) {
+    if (e.status === 409 && e.detail && e.detail.land) return showBlocked(e.detail.land);
     $("#showdown-sub").textContent = e.message;
   }
 }
@@ -960,7 +1015,7 @@ async function init() {
     i.addEventListener("input", () => { if (o) o.textContent = sliderOut(i.id); if (i.id.startsWith("w-") || i.id.startsWith("x-")) schedule(); });
   });
   ["ex-w", "ex-s", "cap-on", "cap-w", "cap-s"].forEach((id) => ($("#" + id).onchange = () => { $("#sw-w").value = $("#ex-w").value; $("#sw-s").value = $("#ex-s").value; schedule(); }));
-  $("#btn-lang").onclick = () => { S.lang = S.lang === "en" ? "ar" : "en"; applyI18n(); buildInputs(); wizardBind(); renderFarms(); siteMeta(); renderDiag(); if (S.result) render(); renderAhead(); renderPulse(); if (typeof Chat !== "undefined") Chat.labels(); renderTM(); renderCanal(); renderInvest(); renderBacktest(); };
+  $("#btn-lang").onclick = () => { S.lang = S.lang === "en" ? "ar" : "en"; applyI18n(); buildInputs(); wizardBind(); renderFarms(); siteMeta(); renderDiag(); if (S.result) render(); renderAhead(); renderPulse(); if (typeof Chat !== "undefined") Chat.labels(); if (typeof TogetherUI !== "undefined") TogetherUI.labels(); renderTM(); renderCanal(); renderInvest(); renderBacktest(); };
   $("#btn-digits").onclick = () => { S.arDigits = !S.arDigits; if (S.result) render(); siteMeta(); };
   $("#btn-card").onclick = fieldCard;
   $("#btn-dlg-close").onclick = () => $("#card-dlg").classList.add("hidden");
@@ -986,6 +1041,7 @@ async function init() {
   api("/api/model").catch(() => {});
   const want = sites.find((s) => s.id === q.get("site")) || sites.find((s) => s.default) || sites[0];
   await selectSite(want);
+  if (typeof TogetherUI !== "undefined") TogetherUI.init();
 }
 
 function setLens(l) {

@@ -40,6 +40,7 @@ class Plan:
     soil_class: str = "clay_loam"
     salinity_ece: float = 0.0                            # dS/m (FAO-29)
     canal_short_prob: float | None = None                 # None = assumption:canal_short_prob
+    excluded: dict = field(default_factory=dict)          # crop -> reason (law or hard soil limit; backend/rules.py)
 
 def effective_overrides(plan: Plan) -> dict:
     from crops import RAINFED_COSTS
@@ -55,7 +56,7 @@ def existing_rotation(plan: Plan) -> tuple[str, ...]:
     return (w or FALLOW, s or FALLOW) * wb.YEARS
 
 def _pools(plan: Plan):
-    ok = lambda c: c in CROPS and (plan.irrigated or CROPS[c]["rainfed_ok"])
+    ok = lambda c: c in CROPS and (plan.irrigated or CROPS[c]["rainfed_ok"]) and c not in plan.excluded
     winter = [c for c in plan.candidates if ok(c) and CROPS[c]["season"] == "winter"] + [FALLOW]
     summer = [c for c in plan.candidates if ok(c) and CROPS[c]["season"] == "summer"] + [FALLOW]
     return winter, summer
@@ -107,9 +108,10 @@ def soil_rules(rot: tuple[str, ...], plan: Plan, clay: float = 35) -> tuple[floa
         why.append(dict(kind="diverse", n=len(fams), pts=8))
     if crops:
         score += (np.mean([CROPS[c]["residue"] for c in crops]) - 4) * 2
-    if "potato" in crops and clay > 45:
-        score -= 6
-        why.append(dict(kind="heavy_clay", crop="potato", clay=clay, pts=-6))
+    for rc in ("potato", "carrot"):                # root and tuber crops misshape and are hard to lift in heavy clay
+        if rc in crops and clay > 45:
+            score -= 6
+            why.append(dict(kind="heavy_clay", crop=rc, clay=clay, pts=-6))
     return float(np.clip(score, 0, 100)), why
 
 # ---------------------------------------------------------------------------
@@ -182,7 +184,7 @@ def _metrics(sim, eco, r: int, plan: Plan, clay: float, weights: np.ndarray | No
 def _quick(wx, plan: Plan, prices, cap_net):
     singles = []
     for c in plan.candidates:
-        if c not in CROPS:
+        if c not in CROPS or c in plan.excluded:
             continue
         rot = [FALLOW] * wb.SLOTS
         rot[0 if CROPS[c]["season"] == "winter" else 1] = c

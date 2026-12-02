@@ -36,7 +36,7 @@ CASES = [
          body=dict(lat=30.85, lon=30.85, existing=["wheat", "maize"], price_mult=0.7)),
     dict(title="Rain-fed barley on the Matrouh coast (no robot data)",
          who="Bedouin family farm, barley every winter, summer fallow; depends only on rain.",
-         body=dict(lat=31.28, lon=27.35, existing=["barley", "fallow"])),
+         body=dict(lat=31.273, lon=27.35, existing=["barley", "fallow"])),
     dict(title="Saïs plain, Morocco: the same tool outside Egypt",
          who="Rain-fed wheat with summer fallow, about 450 mm of rain a year.",
          body=dict(lat=33.90, lon=-5.45, existing=["wheat", "fallow"])),
@@ -75,8 +75,8 @@ def scout_case() -> list[str]:
     """Matrouh barley with a hidden past drought season replayed as robot readings."""
     sid = "coast_01"
     scout.delete_runs(sid)
-    sim = c.post("/api/scout/simulate", json=dict(lat=31.28, lon=27.35, truth_year=2008, days=150)).json()
-    r = c.post("/api/simulate", json=dict(lat=31.28, lon=27.35, existing=["barley", "fallow"])).json()
+    sim = c.post("/api/scout/simulate", json=dict(lat=31.273, lon=27.35, truth_year=2008, days=150)).json()
+    r = c.post("/api/simulate", json=dict(lat=31.273, lon=27.35, existing=["barley", "fallow"])).json()
     ex = r["rotations"][0]
     fz = r["fusion"]
     w, s, tr = ex["unweighted"]["season1_profit"], ex["season1_profit"], ex.get("truth", {})

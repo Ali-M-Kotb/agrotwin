@@ -217,7 +217,7 @@ def test_v1_contract_valid_for_irrigated_and_rainfed():
     from fastapi.testclient import TestClient
     import app as api
     c = TestClient(api.app)
-    for lat, lon, ex in ((31.25, 30.95, ["wheat", "rice"]), (31.28, 27.35, ["barley", "fallow"])):
+    for lat, lon, ex in ((31.25, 30.95, ["wheat", "rice"]), (31.273, 27.35, ["barley", "fallow"])):
         r = c.post("/api/v1/result", json=dict(lat=lat, lon=lon, existing=ex))
         assert r.status_code == 200, r.text
         doc = r.json()
@@ -437,3 +437,117 @@ def test_leaf_preprocessing_matches_training_transform():
     ref = tv.Compose([tv.Resize(255), tv.CenterCrop(224), tv.ToTensor(),
                       tv.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])])(img).numpy()[None]
     assert np.abs(preprocess(buf.getvalue(), 224) - ref).max() < 1e-5
+
+
+# --- farmland check (backend/landcheck.py) ----------------------------------------------------
+
+def _wc(centre, **shares):
+    return dict(centre=centre, centre_name="x", shares={int(k[1:]): v for k, v in shares.items()}, window_m=100, source="test")
+
+def _nd(crop_years, peak):
+    return dict(seasons=[dict(year=str(y), peak=peak, low=0.1, crop_like=y < crop_years) for y in range(3)], max=peak, n=60, source="test")
+
+@pytest.mark.parametrize("wc,lc,nd,want", [
+    (_wc(40, c40=0.99), dict(recent=12, recent_name="cropland", source="t"), _nd(3, 0.85), "farmland"),          # Delta field
+    (_wc(50, c50=0.9), None, None, "not_farmland"),                                                         # town
+    (_wc(80, c80=0.95), None, None, "not_farmland"),                                                        # river or lake
+    (_wc(60, c60=1.0), dict(recent=16, recent_name="barren", source="t"), _nd(0, 0.12), "not_farmland"),     # desert, never green
+    (_wc(60, c60=1.0), dict(recent=16, recent_name="barren", source="t"), _nd(3, 0.7), "farmland"),          # newly reclaimed desert farm
+    (_wc(40, c40=1.0), dict(recent=16, recent_name="barren", source="t"), _nd(0, 0.23), "farmland"),         # rain-fed field in dry years
+    (_wc(10, c10=0.9), dict(recent=10, recent_name="grassland", source="t"), _nd(0, 0.6), "uncertain"),      # trees: maybe an orchard
+])
+def test_land_verdicts(wc, lc, nd, want):
+    import landcheck
+    assert landcheck._decide(wc, lc, nd)[0] == want
+
+
+def test_simulate_refuses_non_farmland_unless_the_farmer_overrides(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import app as api
+    import landcheck
+    fake = dict(verdict="not_farmland", confidence=0.9, available=True, evidence=[], sources_answered=["worldcover"],
+                sources_failed={}, checked="2026-12-02", text=dict(en="This does not look like farmland.", ar="مش أرض زراعية."))
+    monkeypatch.setattr(landcheck, "check", lambda *a, **k: fake)
+    api._land_by_site.clear(); api._result_cache.clear()
+    c = TestClient(api.app)
+    body = dict(lat=31.25, lon=30.95, existing=["wheat", "rice"], land_lat=31.25001, land_lon=30.95001)
+    r = c.post("/api/simulate", json=body)
+    assert r.status_code == 409 and r.json()["detail"]["land"]["verdict"] == "not_farmland"
+    r = c.post("/api/simulate", json=dict(body, land_check="override"))
+    assert r.status_code == 200 and r.json()["land"]["overridden"] is True
+    api._land_by_site.clear(); api._result_cache.clear()
+
+
+def test_land_verdict_survives_the_cache_round_trip():
+    import json
+
+    import landcheck
+    out = dict(worldcover=_wc(40, c40=0.99), modis_landcover=dict(recent=12, recent_name="cropland", source="t"))
+    back = json.loads(json.dumps(out))
+    assert landcheck.verdict_from(back, {}, 31.25, 30.95)["verdict"] == landcheck.verdict_from(out, {}, 31.25, 30.95)["verdict"] == "farmland"
+
+
+# --- together: neighbour groups and the seed exchange ---------------------------------------------------
+
+@pytest.fixture
+def local_store(monkeypatch, tmp_path):
+    import store
+    monkeypatch.setattr(store, "LOCAL", tmp_path / "shared")
+    monkeypatch.delenv("KV_REST_API_URL", raising=False)
+    monkeypatch.delenv("UPSTASH_REDIS_REST_URL", raising=False)
+    return store
+
+
+def test_seed_viability_flags_seed_that_will_not_keep_until_its_season():
+    from datetime import date
+
+    import community
+    today = date(2026, 12, 2)
+    # onion seed (1 year) harvested Jan 2026, stored hot: good until ~Jul 2026 → already old
+    assert community.viability("onion", "2026-01", "hot_humid", today=today)["status"] == "test_first"
+    # groundnut (1 year) harvested Oct 2026: next sowing 1 May 2027 is inside its life → good for next season
+    assert community.viability("groundnut", "2026-10", "normal", today=today)["status"] == "good_for_next"
+    # groundnut harvested Feb 2026 is good until Feb 2027, before the May sowing → swap it now
+    assert community.viability("groundnut", "2026-02", "normal", today=today)["status"] == "swap_now"
+    # wheat in cool dry storage keeps beyond next season
+    assert community.viability("wheat", "2026-05", "cool_dry", today=today)["status"] == "keeps"
+
+
+def test_seed_exchange_matches_two_way_swaps_and_protects_contacts(local_store):
+    import community
+    a = community.create_listing(dict(kind="offer", crop="onion", qty_kg=20, harvested="2026-05", lat=31.25, lon=30.95, wants=["faba"], pin="1234"))
+    b = community.create_listing(dict(kind="offer", crop="faba", qty_kg=50, harvested="2026-04", lat=31.26, lon=30.96, wants=["onion"], pin="4321"))
+    res = community.search(31.25, 30.95)
+    assert any(m["type"] == "two_way_swap" and set(m["crops"]) == {"onion", "faba"} for m in res["matches"])
+    assert all("pin_hash" not in x for x in res["listings"])
+    with pytest.raises(ValueError):
+        community.create_listing(dict(kind="offer", crop="wheat", qty_kg=5, harvested="2026-05", lat=31.2, lon=30.9, whatsapp="201001234567", pin="1234"))
+    with pytest.raises(PermissionError):
+        community.delete_listing(a["id"], "0000")
+    assert community.delete_listing(b["id"], "4321")
+
+
+def test_group_coordination_spreads_a_crowded_crop(local_store):
+    from fastapi.testclient import TestClient
+
+    import app as api
+    c = TestClient(api.app)
+    g = c.post("/api/groups", json=dict(name="Test canal")).json()
+    for n, a in (("A", 3), ("B", 1.5), ("C", 6), ("D", 2), ("E", 4.5)):
+        assert c.post(f"/api/groups/{g['code']}/members", json=dict(name=n, lat=31.25, lon=30.95, area_feddan=a, existing=["wheat", "rice"], pin="1234")).status_code == 200
+    r = c.post(f"/api/groups/{g['code']}/coordinate", json=dict(tolerance=10)).json()
+    assert r["peak_week_m3"]["coordinated"] <= r["peak_week_m3"]["each_alone"]
+    worst_alone = max(v for d in r["market"]["each_alone"].values() for c_, v in d.items() if c_ in r["market"]["perishable"]) if any(
+        c_ in r["market"]["perishable"] for d in r["market"]["each_alone"].values() for c_ in d) else 0
+    worst_coord = max([v for d in r["market"]["coordinated"].values() for c_, v in d.items() if c_ in r["market"]["perishable"]] or [0])
+    assert worst_coord <= max(worst_alone, r["market"]["cap"]) + 1e-9
+    assert all(f["coordinated"]["gives_up"] <= 10 for f in r["farms"])
+
+
+def test_rice_is_not_suggested_where_the_law_forbids_it():
+    import rules
+    assert "rice" not in rules.for_site(31.25, 30.95, "clay_loam")["exclude"]       # Kafr El-Sheikh
+    assert "rice" in rules.for_site(28.10, 30.75, "clay_loam")["exclude"]           # Minya, Upper Egypt
+    assert "groundnut" in rules.for_site(31.25, 30.95, "clay")["exclude"]           # heavy clay
+    assert rules.for_site(33.9, -5.45, "loam")["governorate"] is None                 # Morocco: no Egyptian law applied

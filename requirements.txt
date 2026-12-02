@@ -11,7 +11,8 @@ paho-mqtt>=2.0
 #   pip install earthaccess xarray h5netcdf
 jsonschema>=4.20
 qrcode[pil]>=7.4
-anthropic>=2.0   # optional: Council written by Claude; templates without a key
+# anthropic: optional (Claude as the language model); run.sh installs it locally. Left out of the cloud bundle,
+# which uses the NVIDIA key; any language-model failure falls back to the offline engine.
 onnxruntime>=1.20   # leaf-disease model on the cloud (backend/models/leaf, exported from the Verdex checkpoint)
 scikit-learn==1.9.1   # Field Pulse model (backend/pulse.py, qa/pulse_train.py)
 edge-tts>=7.0       # Egyptian Arabic voice (ar-EG-Salma / ar-EG-Shakir); browser voice without it

@@ -37,6 +37,10 @@ import disease
 import econ
 import fusion as fu
 import history
+import landcheck
+import rules
+import community
+import store
 import replay as rp
 import report
 import scout
@@ -242,6 +246,51 @@ class SimRequest(BaseModel):
     irrigation_dates: list[str] | None = None
     salinity_ece: float = 0.0
     canal_short_prob: float | None = None
+    land_lat: float | None = None          # the exact point the farmer tapped (the site itself is rounded to ~100 m)
+    land_lon: float | None = None
+    land_check: str = "on"                 # on | approximate (governorate-level location: not checked) | override (farmer insists)
+
+# ---------------------------------------------------------------------------
+# Is it farmland? (backend/landcheck.py) — no crop advice on towns, water or desert
+# ---------------------------------------------------------------------------
+
+_land_by_site: dict = {}
+
+def _land_ndvi(lat, lon):
+    try:
+        s = ds.modis_ndvi(round(lat, 3), round(lon, 3), offline=True)
+        return s if len(s.dropna()) >= 60 else None
+    except Exception:
+        return None
+
+def land_for(lat: float, lon: float, land_lat=None, land_lon=None) -> dict:
+    """Verdict for the exact tapped point when given (remembered for its site), else the site's last verdict, else the site."""
+    key = (round(lat, 3), round(lon, 3))
+    if land_lat is not None and land_lon is not None:
+        res = landcheck.check(round(land_lat, 4), round(land_lon, 4), _land_ndvi(land_lat, land_lon), OFFLINE)
+        if res.get("available"):
+            _land_by_site[key] = res
+        return res
+    if key in _land_by_site:
+        return _land_by_site[key]
+    res = landcheck.check(round(lat, 4), round(lon, 4), _land_ndvi(lat, lon), OFFLINE)
+    if res.get("available"):
+        _land_by_site[key] = res
+    return res
+
+def _land_summary(land: dict, mode: str) -> dict:
+    if mode == "approximate":
+        return dict(verdict="not_checked", reason="approximate location (governorate)", source="user input",
+                    text=dict(en="Approximate location: tap your exact field on the map to check the land.",
+                              ar="مكان تقريبي: دوس على أرضك بالظبط في الخريطة عشان نتأكد إنها أرض زراعية."))
+    out = {k: land.get(k) for k in ("verdict", "confidence", "text", "sources_answered", "sources_failed", "checked")}
+    out["overridden"] = mode == "override" and land.get("verdict") != "farmland"
+    out["source"] = "computed: ESA WorldCover 10 m + nasa:MODIS MCD12Q1 + nasa:MODIS MOD13Q1 (backend/landcheck.py, qa/LANDCHECK.md)"
+    return out
+
+@app.get("/api/land")
+def land_ep(lat: float, lon: float):
+    return land_for(lat, lon, lat, lon)
 
 def _wx(s, rain_mult, temp_offset):
     """Replay weather for every window, warmed to this season's climate (backtest-proven), then
@@ -321,10 +370,14 @@ def simulate(req: SimRequest):
     key = _fingerprint(req, s) + "|" + ",".join(r["run_id"] for r in runs)
     if key in _result_cache:
         return _result_cache[key]
+    land = {} if req.land_check == "approximate" else land_for(s["lat"], s["lon"], req.land_lat, req.land_lon)
+    if req.land_check == "on" and land.get("verdict") == "not_farmland":
+        raise HTTPException(409, dict(code="not_farmland", message=land["text"]["en"], land=land))
 
     sight = _sightings(runs)
+    site_rules = rules.for_site(s["lat"], s["lon"], soil_class)
     plan = rp.Plan(existing=tuple(req.existing[:2]) if len(req.existing) >= 2 else (req.existing[0], FALLOW),
-                   candidates=req.candidates, weights=req.weights, irrigated=irrigated,
+                   candidates=req.candidates, weights=req.weights, irrigated=irrigated, excluded=site_rules["exclude"],
                    water_cap_m3=req.water_cap_m3 if irrigated else None,
                    rain_mult=req.rain_mult, temp_offset=req.temp_offset, price_mult=req.price_mult,
                    price_overrides=req.price_overrides, disease_families=sight["families"], soil_class=soil_class,
@@ -409,6 +462,9 @@ def simulate(req: SimRequest):
         rotations=rot_out, order=res["order"], no_clear_winner=res["no_clear_winner"],
         fusion=fusion_block, scout_summary=sight,
         blind_spots=report.blind_spots(rot_out, ctx),
+        land=_land_summary(land, req.land_check),
+        rules=dict(governorate=site_rules["governorate"], not_suggested=site_rules["exclude"],
+                   current_conflicts={c: site_rules["exclude"][c] for c in req.existing[:2] if c in site_rules["exclude"]}),
         elapsed_s=round(time.time() - t0, 2),
     )
     out = _clean(out)
@@ -511,8 +567,10 @@ def make_plan_for(lat: float, lon: float, profile: dict) -> dict:
         ps = {k: ps.get(k) for k in ("available", "latest_image", "latest_ndvi", "normal_now", "latest_check", "send_scout", "source")}
     except Exception:
         ps = None
-    out = planner.make_plan(s, _wx(s, 1.0, 0.0), profile, econ.load_prices(), soil_class, irrigated,
+    site_rules = rules.for_site(s["lat"], s["lon"], soil_class)
+    out = planner.make_plan(s, _wx(s, 1.0, 0.0), dict(profile, _excluded=site_rules["exclude"]), econ.load_prices(), soil_class, irrigated,
                             s["soil"].get("clay", 35) or 35, ndvi, ps)
+    out["rules"] = dict(governorate=site_rules["governorate"], not_suggested=site_rules["exclude"])
     out["site"] = dict(name=meta.get("name"), name_ar=meta.get("name_ar"), lat=s["lat"], lon=s["lon"], irrigated=irrigated, soil_class=soil_class)
     return _clean(out)
 
@@ -531,6 +589,10 @@ class PlanChatReq(BaseModel):
     sid: str | None = None
     located: bool = False          # the farmer confirmed the field location (GPS, governorate or map pick) with this message
     place: str | None = None
+    precise: bool = False          # GPS or a map tap (checked for farmland); a governorate name is approximate
+    land_lat: float | None = None
+    land_lon: float | None = None
+    override_land: bool = False
 
 _plan_cache: dict = {}
 
@@ -543,8 +605,25 @@ def plan_chat(req: PlanChatReq):
             if len(_plan_cache) > 64:
                 _plan_cache.pop(next(iter(_plan_cache)))
         return _plan_cache[key]
-    return _clean(plan_agent.turn(req.sid, req.text.strip()[:500], req.lang, mk, located=req.located,
-                                  place=(req.place or "")[:80] or None, lat=req.lat, lon=req.lon))
+    land = None
+    if req.located and req.precise:
+        land = land_for(req.lat, req.lon, req.land_lat if req.land_lat is not None else req.lat,
+                        req.land_lon if req.land_lon is not None else req.lon)
+        if land.get("verdict") == "not_farmland" and not req.override_land:
+            ar = req.lang == "ar" or any("\u0600" <= c <= "\u06ff" for c in req.text)
+            reply = land["text"]["ar" if ar else "en"] + (" دوس على أرضك بالظبط في الخريطة، أو استخدم موقعك وانت واقف فيها." if ar else
+                                                           " Tap your exact field on the map, or use your location while standing in it.")
+            return _clean(dict(sid=req.sid, reply=reply, lang="ar" if ar else "en", engine="rules", tools=[], profile={},
+                               plan=None, next_question="location", land=land))
+    out = plan_agent.turn(req.sid, req.text.strip()[:500], req.lang, mk, located=req.located,
+                          place=(req.place or "")[:80] or None, lat=req.lat, lon=req.lon)
+    if land is not None:
+        out["land"] = _land_summary(land, "override" if req.override_land else "on")
+        if land.get("verdict") == "uncertain":
+            out["reply"] = land["text"]["ar" if out.get("lang") == "ar" else "en"] + " " + out["reply"]
+    elif req.located:
+        out["land"] = _land_summary({}, "approximate")
+    return _clean(out)
 
 # ---------------------------------------------------------------------------
 # Field alerts (Field Pulse → spoken alert) and the outcome log (labels for the next models)
@@ -666,24 +745,117 @@ def canal_ep(req: CanalReq):
         demo = False
     else:
         farms, demo = [dict(f) for f in unique.DEMO_CANAL], True
+    out = _coordinate(farms, req.tolerance)
+    out["demo"] = demo
+    return out
+
+def _coordinate(farms: list[dict], tolerance: float) -> dict:
     if len(farms) < 2:
-        raise HTTPException(422, "canal mode needs at least two farms")
+        raise HTTPException(422, "coordination needs at least two farms")
     runs = {}
     for f in farms:
         s = site(f["lat"], f["lon"])
         meta = site_meta(s["lat"], s["lon"])
         sc = soilmod.classify(s["soil"])
         irrigated = meta.get("irrigated", True)
-        plan = rp.Plan(existing=tuple(f["existing"]), irrigated=irrigated, soil_class=sc)
+        plan = rp.Plan(existing=tuple(f["existing"]), irrigated=irrigated, soil_class=sc,
+                       excluded=rules.for_site(s["lat"], s["lon"], sc)["exclude"])
         wx = _wx(s, 1.0, 0.0)
         runs[f["id"]] = rp.run(wx, plan, econ.load_prices(), s["soil"].get("clay", 35) or 35)
         f.update(wx=wx, soil_class=sc, irrigated=irrigated)
-    out = unique.canal(farms, runs, req.tolerance)
+    out = unique.canal(farms, runs, tolerance)
     for fo in out["farms"]:
         for k in ("current", "own_best", "coordinated"):
             fo[k]["label"] = dict(en=report.label(fo[k]["seq"], "en"), ar=report.label(fo[k]["seq"], "ar"))
-    out["demo"] = demo
     return _clean(out)
+
+# ---------------------------------------------------------------------------
+# Together: neighbour groups (coordinated plans) and the seed exchange (backend/community.py, backend/store.py)
+# ---------------------------------------------------------------------------
+
+def _community_errors(fn):
+    try:
+        return fn()
+    except KeyError as e:
+        raise HTTPException(404, str(e).strip("'"))
+    except PermissionError as e:
+        raise HTTPException(403, str(e))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+@app.get("/api/community/status")
+def community_status():
+    return store.status()
+
+class GroupNew(BaseModel):
+    name: str
+    canal: str | None = None
+
+@app.post("/api/groups")
+def group_new(g: GroupNew):
+    return community.create_group(g.name, g.canal)
+
+@app.get("/api/groups/{code}")
+def group_get(code: str):
+    g = community.get_group(code)
+    if not g:
+        raise HTTPException(404, "no group with this code")
+    return community.public_group(g)
+
+class GroupJoin(BaseModel):
+    name: str
+    lat: float
+    lon: float
+    area_feddan: float
+    existing: list[str]
+    pin: str
+    override_land: bool = False
+
+@app.post("/api/groups/{code}/members")
+def group_join(code: str, m: GroupJoin):
+    land = land_for(m.lat, m.lon, m.lat, m.lon)
+    if land.get("verdict") == "not_farmland" and not m.override_land:
+        raise HTTPException(409, dict(code="not_farmland", message=land["text"]["en"], land=land))
+    return _community_errors(lambda: community.join_group(code, m.name, m.lat, m.lon, m.area_feddan, m.existing, m.pin))
+
+class PinBody(BaseModel):
+    pin: str
+
+@app.post("/api/groups/{code}/members/{mid}/leave")
+def group_leave(code: str, mid: str, b: PinBody):
+    return dict(ok=_community_errors(lambda: community.leave_group(code, mid, b.pin)))
+
+class Coord(BaseModel):
+    tolerance: float = 10.0
+
+@app.post("/api/groups/{code}/coordinate")
+def group_coordinate(code: str, c: Coord):
+    g = community.get_group(code)
+    if not g:
+        raise HTTPException(404, "no group with this code")
+    farms = [dict(id=m["id"], name=m["name"], lat=round(m["lat"], 3), lon=round(m["lon"], 3), existing=m["existing"],
+                  area_feddan=m["area_feddan"]) for m in g["members"].values()]
+    out = _coordinate(farms, max(0.0, min(c.tolerance, 25.0)))
+    out["group"] = community.public_group(g)
+    return out
+
+@app.get("/api/seeds")
+def seeds_search(lat: float, lon: float, crop: str | None = None, kind: str | None = None, radius_km: float = 60):
+    return community.search(lat, lon, crop, kind, max(1.0, min(radius_km, 500.0)))
+
+@app.post("/api/seeds")
+def seeds_post(d: dict):
+    return _community_errors(lambda: community.create_listing(d))
+
+@app.post("/api/seeds/{rid}/delete")
+def seeds_delete(rid: str, b: PinBody):
+    return dict(ok=_community_errors(lambda: community.delete_listing(rid, b.pin)))
+
+@app.get("/api/seeds/viability")
+def seeds_viability(crop: str, harvested: str, storage: str = "normal", germination_pct: float | None = None):
+    if crop not in CROPS:
+        raise HTTPException(422, "unknown crop")
+    return _community_errors(lambda: community.viability(crop, harvested, storage, germination_pct))
 
 # ---------------------------------------------------------------------------
 # Egyptian Arabic voice (Microsoft neural voices via edge-tts; cached; browser voice as fallback)
@@ -770,6 +942,7 @@ def point(lat: float, lon: float):
         likely_irrigated=rain < 250,
         nearest_demo=dict(id=near["id"], name=near["name"]),
         meta=site_meta(s["lat"], s["lon"]),
+        land=_land_summary(land_for(s["lat"], s["lon"], lat, lon), "on"),
     ))
 
 # ---------------------------------------------------------------------------

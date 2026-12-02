@@ -105,11 +105,12 @@ const PlanUI = (() => {
     (MapUI.places || []).forEach((p) => { const d = Math.hypot(p[2] - lat, (p[3] - lon) * Math.cos(lat * Math.PI / 180)); if (d < bd) { bd = d; best = p; } });
     return best && bd < 0.6 ? best[AR() ? 1 : 0] : null;      // within ~60 km
   }
-  async function setField(lat, lon, label, place) {
+  async function setField(lat, lon, label, place, precise = false) {
+    const plat = +lat.toFixed(5), plon = +lon.toFixed(5);
     lat = +lat.toFixed(3); lon = +lon.toFixed(3);
-    await Promise.resolve(selectSite({ lat, lon })).catch(() => {});
+    await Promise.resolve(selectSite({ lat, lon, plat, plon, approx: !precise })).catch(() => {});
     P.located = true;
-    send(label, { located: true, place });
+    send(label, { located: true, place, precise, plat, plon });
   }
   function useMyLocation() {
     if (!navigator.geolocation) { msg("bot", AR() ? "الجهاز ده مش بيدّي الموقع. اكتب اسم المحافظة أو اختار على الخريطة." : "This device can't share its location. Type your governorate or pick it on the map."); return; }
@@ -118,7 +119,7 @@ const PlanUI = (() => {
       q("#planmode .pending")?.remove();
       const { latitude: la, longitude: lo } = pos.coords, near = nearestPlace(la, lo);
       const where = `${near ? (AR() ? "قرب " : "near ") + near + " " : ""}(${la.toFixed(3)}, ${lo.toFixed(3)})`;
-      setField(la, lo, (AR() ? "📍 موقعي الحالي" : "📍 My current location"), where);
+      setField(la, lo, (AR() ? "📍 موقعي الحالي" : "📍 My current location"), where, true);
     }, () => {
       q("#planmode .pending")?.remove();
       msg("bot", AR() ? "مقدرتش أحدد موقعك. اسمح للمتصفح بالموقع، أو اكتب اسم المحافظة، أو اختار على الخريطة." : "I couldn't get your location. Allow location in the browser, type your governorate, or pick it on the map.");
@@ -137,7 +138,8 @@ const PlanUI = (() => {
     const near = nearestPlace(pt.lat, pt.lon);
     P.located = true;
     send(AR() ? "📍 اخترت أرضي على الخريطة" : "📍 I picked my field on the map",
-      { located: true, place: `${near ? (AR() ? "قرب " : "near ") + near + " " : ""}(${pt.lat.toFixed(3)}, ${pt.lon.toFixed(3)})` });
+      { located: true, precise: true, plat: pt.plat ?? pt.lat, plon: pt.plon ?? pt.lon,
+        place: `${near ? (AR() ? "قرب " : "near ") + near + " " : ""}(${pt.lat.toFixed(3)}, ${pt.lon.toFixed(3)})` });
   }
 
   function msg(role, text, extra = "") {
@@ -152,7 +154,8 @@ const PlanUI = (() => {
     msg("bot pending", AR() ? "براجع بيانات أرضك…" : "Checking your field…");
     let r;
     try {
-      r = await api("/api/plan/chat", { method: "POST", body: JSON.stringify({ text, lang: S.lang, lat: S.site.lat, lon: S.site.lon, sid: P.sid, located: !!opt.located, place: opt.place || null }) });
+      r = await api("/api/plan/chat", { method: "POST", body: JSON.stringify({ text, lang: S.lang, lat: S.site.lat, lon: S.site.lon, sid: P.sid, located: !!opt.located, place: opt.place || null,
+        precise: !!opt.precise, land_lat: opt.plat ?? null, land_lon: opt.plon ?? null }) });
     } catch (e) { q("#planmode .pending").remove(); msg("bot", e.message); return; }
     q("#planmode .pending").remove();
     P.sid = r.sid; P.next = r.next_question;

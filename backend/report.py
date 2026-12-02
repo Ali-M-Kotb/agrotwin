@@ -37,6 +37,10 @@ def label(seq, lang="en") -> str:
 def _s(en, ar, nums=(), tone="info"):
     return dict(en=en, ar=ar, nums=list(nums), tone=tone)
 
+MARKET_RISK = {"tomato", "potato", "onion", "carrot", "pepper"}       # perishable, high year-to-year price swings (config price_cv)
+WHOLESALE_PRICED = {"carrot", "pepper"}                               # data/prices.csv rows quote Obour wholesale, not farm-gate
+
+
 def rotation_text(r: dict, i: int, existing: dict, ctx: dict) -> dict:
     """r: one shown rotation; existing: the farmer's current one; ctx: site / fusion facts."""
     p = f"rotations[{i}]"
@@ -140,6 +144,17 @@ def rotation_text(r: dict, i: int, existing: dict, ctx: dict) -> dict:
                       "مستبعدة: حصة المياه لا تكفي احتياجها.", tone="warn"))
     rev.append(_s("Sowing dates follow a typical calendar; a local agronomist should confirm them.",
                   "مواعيد الزراعة تقويم نموذجي؛ يجب أن يؤكدها مهندس زراعي محلي."))
+    # Perishable, price-swinging crops: the farmer needs a buyer and cash before switching (shown on the result itself)
+    veg = [c for c in dict.fromkeys(r["seq"]) if c in MARKET_RISK]
+    if veg and r["rotation_id"] != "existing":
+        en = ", ".join(name(c, "en").lower() for c in veg)
+        ar = "، ".join(name(c, "ar") for c in veg)
+        wholesale = [c for c in veg if c in WHOLESALE_PRICED]
+        rev.insert(0, _s(f"Market risk: {en} prices swing a lot from year to year. Agree a buyer or a contract before you plant"
+                         + (f"; the {', '.join(name(c, 'en').lower() for c in wholesale)} price here is a Cairo wholesale price, so the farm price is lower." if wholesale else "."),
+                         f"مخاطرة سوق: أسعار {ar} بتتقلب كتير من سنة لسنة. اتفق مع تاجر أو اعمل عقد قبل ما تزرع"
+                         + (f"؛ سعر {'، '.join(name(c, 'ar') for c in wholesale)} هنا سعر جملة في سوق العبور، وسعر الغيط أقل." if wholesale else "."),
+                         tone="warn"))
     return dict(why=why, evidence=ev, benefits=ben, gaps=gaps, review=rev)
 
 def blind_spots(shown: list[dict], ctx: dict) -> list[dict]:

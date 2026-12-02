@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.8.0 — 2 Dec 2026: a farmland check farmers can rely on, more crops, neighbours and a seed exchange
+- **Is it farmland?** (`backend/landcheck.py`, `/api/land`): every pin is checked against three independent satellite
+  records before any crop advice: ESA WorldCover 2021 (10 m, read straight from ESA's public cloud GeoTIFFs), NASA MODIS
+  MCD12Q1 land cover (500 m, yearly) and NASA MODIS NDVI crop seasons (250 m). Towns, water and never-green desert get no
+  advice and a reason; newly reclaimed desert farms are recognised by their crop seasons; rain-fed fields in dry years
+  are kept with a note; mixed signals ask the farmer to confirm. The exact tapped point is checked (not the ~100 m site
+  grid). A farmer can still say "this is my field" (flagged on every result). Tested against people's maps:
+  `qa/land_check.py` → `qa/LANDCHECK.md` (OpenStreetMap land use across six regions of Egypt).
+- **Matrouh demo moved onto a real field**: the old point (31.28, 27.35) is bare land that never greened; the new one
+  (31.273, 27.350) is mapped cropland 750 m south.
+- **19 crops** (was 12): onion, carrot, lentil, flax, groundnut, sunflower and sweet pepper, with FAO-56 Tables 11/12/22/23/24
+  parameters, FAOSTAT 2024 Egyptian yields and quoted 2026 prices (onion and groundnut farm prices, sunflower contract
+  price, carrot and pepper Obour wholesale, flagged). Cabbage, watermelon and sesame were tried and left out: no
+  trustworthy 2026 farm-gate price. Barley, faba and sorghum yields now come from FAOSTAT instead of assumptions.
+- **Rules from law and agronomy** (`backend/rules.py`): rice is never suggested outside the governorates allowed by
+  Decision No. 32 of 2026; groundnut is not suggested on clay (FAO); carrots are penalised on heavy clay. Results list
+  what was left out and why. Governorates from geoBoundaries (OpenStreetMap, ODbL).
+- **Market-risk warning** on any suggestion with perishable vegetables (agree a buyer first; wholesale-priced crops say so).
+- **Neighbours: plan together** (`/api/groups/*`, `frontend/together.js`): a 6-digit group code shared on WhatsApp; each
+  farm adds its field (farmland-checked) and a PIN; coordination lowers the canal's busiest week AND keeps any perishable
+  crop under 40 % of the group's area per season (price glut), with nobody giving up more than the chosen tolerance.
+- **Seed exchange** (`/api/seeds*`): post seed you have or need; AgroTwin says whether it will still germinate by that
+  crop's next sowing (extension seed-life tables, storage-adjusted), flags seed to swap now, and matches offers, wants
+  and two-way swaps nearby. Location shown to ~1 km, phone only with consent, PIN-protected deletion.
+- **Shared storage** (`backend/store.py`): Upstash Redis on Vercel when connected (KV_REST_API_URL/TOKEN), local files
+  otherwise.
+
 ## 0.7.0 — 2 Dec 2026: the leaf model and speech recognition work on the cloud deployment
 - **Leaf-disease model on Vercel**: the team's Verdex checkpoint (v2_deit3.pt, DeiT-III small) is exported to ONNX
   (`scripts/export_leaf_onnx.py` → `backend/models/leaf/`, int8, 22 MB) and run with onnxruntime when torch is not
