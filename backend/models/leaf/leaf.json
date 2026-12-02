@@ -13,22 +13,23 @@
   "Strawberry___Leaf_scorch",
   "Strawberry___healthy"
  ],
- "energy_threshold": -2.9,
+ "energy_threshold": -3.522,
  "preprocessing": "Resize(int(size*1.14)) -> CenterCrop(size) -> /255 -> ImageNet mean/std (training eval transform)",
  "parity": {
-  "images": 495,
+  "images": 1788,
   "fp32_agrees_with_torch": 1.0,
   "int8_agrees_with_torch": 1.0,
-  "accuracy_torch": 0.8868686868686869,
-  "accuracy_fp32": 0.8868686868686869,
-  "accuracy_int8": 0.8868686868686869,
+  "accuracy_torch": 0.9569351230425056,
+  "accuracy_fp32": 0.9569351230425056,
+  "accuracy_int8": 0.9569351230425056,
   "max_preprocessing_diff": 0.0,
-  "max_logit_diff_fp32": 5.4836273193359375e-06,
-  "max_logit_diff_int8": 0.20815587043762207,
-  "note": "single-view accuracy on the test/val images still on disk (the PlantVillage/PlantDoc/Kaggle images are not)"
+  "max_logit_diff_fp32": 7.62939453125e-06,
+  "max_logit_diff_int8": 0.278806209564209,
+  "note": "single-view accuracy on the 1,788 test+val images on disk after the 3 Dec 2026 dataset restore (the 652 Plant Pathology 2020 apple test photos are not restored yet)"
  },
  "sizes_mb": {
   "v2_deit3.onnx": 86.8,
   "v2_deit3.int8.onnx": 22.4
- }
+ },
+ "energy_threshold_fit": "AI/farming_robot/tools/fit_torch_novelty.py on all 562 validation images (p98; catches 6/8 non-leaf probes, rejects 2% of real leaves; old -2.90 caught 5/8)"
 }

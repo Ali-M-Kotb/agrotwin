@@ -95,7 +95,7 @@ def main():
                             accuracy_torch=stats["torch_correct"] / n, accuracy_fp32=stats["fp32_correct"] / n,
                             accuracy_int8=stats["int8_correct"] / n, max_preprocessing_diff=stats["prep_max_abs"],
                             max_logit_diff_fp32=stats["fp32_logit_max_abs"], max_logit_diff_int8=stats["int8_logit_max_abs"],
-                            note="single-view accuracy on the test/val images still on disk (the PlantVillage/PlantDoc/Kaggle images are not)"),
+                            note=f"single-view accuracy on the {stats['n']} test/val images found on disk"),
                 sizes_mb={fp32.name: round(fp32.stat().st_size / 1e6, 1), int8.name: round(int8.stat().st_size / 1e6, 1)})
     (OUT / "leaf.json").write_text(json.dumps(meta, indent=1))
     print(json.dumps(meta, indent=1))

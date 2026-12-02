@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.3 — 3 Dec 2026: leaf model re-tested on its restored data, new unknown-leaf threshold
+- The model's training and test images, lost from a temporary folder, were re-downloaded from their six public sources
+  (PlantVillage, PlantDoc and four Kaggle sets); 1,226 of 1,878 test images are back (Plant Pathology 2020 pending).
+- Re-test, single view as served: 93.7 %. By source: robot camera, PlantVillage, PlantifyDr, apple-tree field 100 %;
+  potato field 98 %; apple-scab orchard 84 %; web photos 78 %; PlantDoc field photos 72 %.
+- "Not a leaf I know" threshold refitted on all 562 validation images with the same preprocessing as the cloud model:
+  -3.52 (was -2.90, origin unrecorded): catches 6 of 8 non-leaf probes (was 5) and rejects 2 % of real leaves (was 0 %).
+- Cloud model parity re-checked on 1,788 images: identical answers to PyTorch.
+
 ## 0.8.2 — 2 Dec 2026: the farmland check, measured
 - `qa/land_check.py` → `qa/LANDCHECK.md`: 240 points labelled by people on OpenStreetMap across six regions of Egypt.
   False farmland (town, water or desert called farmland) 2.5 %; OSM farmland rejected 7.5 % (two of the three never

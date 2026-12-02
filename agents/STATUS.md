@@ -1,6 +1,6 @@
 # Status snapshot
 
-> Updated: 2026-12-02 · Version **0.8.2** · Tests: `make test` → 55 passed, 2 skipped without torch
+> Updated: 2026-12-02 · Version **0.8.3** · Tests: `make test` → 55 passed, 2 skipped without torch
 
 ## One line
 
