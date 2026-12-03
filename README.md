@@ -92,7 +92,7 @@ history arrive in the background (about 45 s).
 | Soil texture | **real**: SoilGrids 2.0 (labelled regional default while it loads) |
 | SMAP, GPM IMERG | **wired, not yet fetched**: needs an Earthdata login (`scripts/fetch_earthdata.py`) |
 | Prices, yields, costs | 19 quoted rows with URLs, 21 assumption rows: `data/prices.csv` |
-| Leaf disease model | **real**: team's DeiT-III model, 95.5% on 1,878 held-out images (with flip averaging); runs in the cloud as ONNX with the same answers as PyTorch |
+| Leaf disease model | **real**: team's DeiT-III model, 95.4% on 1,878 held-out images (re-tested 3 Dec 2026; 72–85% on real field and web photos); runs in the cloud as ONNX with the same answers as PyTorch |
 | Scout soil readings | **SIMULATED** until the robot posts: a hidden past season replayed as readings (the badge says so) |
 
 ## The 3-minute demo

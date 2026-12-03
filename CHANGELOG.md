@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.4 — 3 Dec 2026: leaf model result reproduced on its full test set
+- All 16,091 images behind the model's splits are restored (Plant Pathology 2020 added). On the complete 1,878-image
+  test set the model scores 95.42 % single view, as served in the cloud (author reported 95.47 %, 1,792 vs 1,793
+  correct); every class matches the author's count within one image.
+- By source: robot camera, PlantVillage, PlantifyDr, apple-tree field 100 %; Plant Pathology orchards 98.6 %; potato
+  field 98.2 %; AppleScabFDs 84.1 %; web photos 78.5 %; PlantDoc field photos 72.1 %. Real field photos remain the weak spot.
+
 ## 0.8.3 — 3 Dec 2026: leaf model re-tested on its restored data, new unknown-leaf threshold
 - The model's training and test images, lost from a temporary folder, were re-downloaded from their six public sources
   (PlantVillage, PlantDoc and four Kaggle sets); 1,226 of 1,878 test images are back (Plant Pathology 2020 pending).
