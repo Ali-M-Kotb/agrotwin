@@ -18,3 +18,4 @@ scikit-learn==1.9.1   # Field Pulse model (backend/pulse.py, qa/pulse_train.py)
 edge-tts>=7.0       # Egyptian Arabic voice (ar-EG-Salma / ar-EG-Shakir); browser voice without it
 # Optional — speech recognition on the laptop for the voice assistant (no audio leaves the machine):
 #   pip install faster-whisper      (downloads the ~480 MB "small" model on first use)
+opentelemetry-api==1.45.3   # pinned 4 Dec 2026: 1.46.0 breaks FastAPI telemetry (get_logger signature) and crashed every request
