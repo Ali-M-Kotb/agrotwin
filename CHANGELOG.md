@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.5 — 4 Dec 2026: Upstash found under any Vercel prefix
+- `backend/store.py` accepts the Upstash Redis settings whatever prefix Vercel gives them when the store is connected
+  (e.g. STORAGE_KV_REST_API_URL), always with the read-write token.
+
 ## 0.8.4 — 3 Dec 2026: leaf model result reproduced on its full test set
 - All 16,091 images behind the model's splits are restored (Plant Pathology 2020 added). On the complete 1,878-image
   test set the model scores 95.42 % single view, as served in the cloud (author reported 95.47 %, 1,792 vs 1,793

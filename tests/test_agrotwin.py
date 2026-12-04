@@ -551,3 +551,15 @@ def test_rice_is_not_suggested_where_the_law_forbids_it():
     assert "rice" in rules.for_site(28.10, 30.75, "clay_loam")["exclude"]           # Minya, Upper Egypt
     assert "groundnut" in rules.for_site(31.25, 30.95, "clay")["exclude"]           # heavy clay
     assert rules.for_site(33.9, -5.45, "loam")["governorate"] is None                 # Morocco: no Egyptian law applied
+
+
+def test_store_finds_upstash_under_any_vercel_prefix(monkeypatch):
+    import store
+    for k in list(__import__("os").environ):
+        if "REST_API" in k or "REDIS_REST" in k:
+            monkeypatch.delenv(k)
+    assert store._redis() is None
+    monkeypatch.setenv("STORAGE_KV_REST_API_URL", "https://example.upstash.io/")
+    monkeypatch.setenv("STORAGE_KV_REST_API_READ_ONLY_TOKEN", "ro")
+    monkeypatch.setenv("STORAGE_KV_REST_API_TOKEN", "rw")
+    assert store._redis() == ("https://example.upstash.io", "rw")

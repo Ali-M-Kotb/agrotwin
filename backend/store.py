@@ -24,6 +24,20 @@ _lock = threading.Lock()
 def _redis():
     url = os.environ.get("KV_REST_API_URL") or os.environ.get("UPSTASH_REDIS_REST_URL")
     tok = os.environ.get("KV_REST_API_TOKEN") or os.environ.get("UPSTASH_REDIS_REST_TOKEN")
+    if not (url and tok):
+        # Vercel lets the person connecting the store pick a prefix (e.g. STORAGE_KV_REST_API_URL): accept any prefix,
+        # pairing <prefix>REST_API_URL with <prefix>REST_API_TOKEN (never the read-only token).
+        for k, v in os.environ.items():
+            if k.endswith("REST_API_URL") and v.startswith("https://"):
+                t = os.environ.get(k[: -len("URL")] + "TOKEN")
+                if t:
+                    url, tok = v, t
+                    break
+            elif k.endswith("REDIS_REST_URL") and v.startswith("https://"):
+                t = os.environ.get(k[: -len("URL")] + "TOKEN")
+                if t:
+                    url, tok = v, t
+                    break
     return (url.rstrip("/"), tok) if url and tok else None
 
 
